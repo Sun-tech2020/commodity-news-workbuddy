@@ -68,9 +68,9 @@ workbuddy_commodity_news/
 ├── run_daily.py                    # 极简一键运行入口（含依赖预检）
 ├── requirements.txt                # Python 依赖清单
 ├── WORKBUDDY_INSTRUCTIONS.md       # WorkBuddy 智能体执行提示词与三段式内参规范
-├── strategy_a_capturer.py          # 策略 A: FOW 抓取 + 全网二次检索
-├── strategy_b_capturer.py          # 策略 B: Mondo Visione + 14 家官方机构
-├── strategy_c_penetrator.py        # 策略 C: 彭博社/标普全球专有高防穿透
+├── strategy_a_capturer.py          # 策略 A: 17 家官方机构与公开聚合源直接解析
+├── strategy_b_capturer.py          # 策略 B: FOW / Mondo Visione 公开新闻检索
+├── url_allowlist.py                # 公开信源白名单校验与访问留痕日志
 ├── manifest_merger.py              # 存证去重汇总、三大板块重排序与 [1]~[N] 重命名
 ├── targeted_refetcher.py           # 靶向重搜换源工具
 ├── full_text_verifier.py           # 物理存证完整性与文本真实性校验
@@ -89,5 +89,5 @@ workbuddy_commodity_news/
    python run_daily.py --ignore-history
    ```
 3. **遇到网络超时或部分网站拦截？**
-   系统内置分波梯队重试机制与专有无墙穿透信道，偶尔个别网站出现单篇波动不影响全局大盘产出，系统会在最终日志中清晰列出抓取统计。
+   系统仅访问公开可访问页面并内置分波重试与域名白名单校验机制；对于付费墙或强反爬商业媒体，不纳入自动化采集，由人工定向查阅兜底。系统会在最终日志与 `access_audit.jsonl` 中清晰记录抓取统计与访问留痕。
 

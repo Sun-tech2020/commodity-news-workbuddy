@@ -19,10 +19,20 @@ import re
 import sys
 import json
 import argparse
+from pypdf import PdfReader
+from extract_pdf_texts import detect_injection
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 TITLE_MIN, TITLE_MAX = 15, 35
 BODY_MIN, BODY_MAX = 150, 220
 CATEGORIES = ["一、交易所动态", "二、市场动态", "三、监管动态"]
+
+# 常见通用缩写（允许出现在中文编译行文中的非 PDF 原文专名）
+COMMON_ACRONYM_WHITELIST = {"AI", "API", "GDP", "CPI", "PPI", "ESG", "ETF", "IPO", "OTC", "USD", "RMB", "CNY", "PDF", "URL"}
 
 
 def count_units(s: str) -> int:
@@ -77,24 +87,64 @@ def parse_report(path: str):
     return entries
 
 
-def main():
-    ap = argparse.ArgumentParser(description="内参日报四大质量红线校验")
-    ap.add_argument("--dir", required=True, help="目标存证目录")
-    ap.add_argument("--report", default=None, help="日报文件名（默认按目录日期推断）")
-    args = ap.parse_args()
+def _extract_pdf_text_checked(pdf_path: str) -> tuple[bool, str, str]:
+    """校验 PDF 魔数并抽取原文文本。返回 (ok, text, err_msg)。"""
+    if not os.path.exists(pdf_path):
+        return False, "", "物理存证缺失"
+    try:
+        with open(pdf_path, "rb") as fb:
+            if not fb.read(5).startswith(b"%PDF-"):
+                return False, "", "PDF 文件头魔数校验失败"
+        reader = PdfReader(pdf_path)
+        text = "\n".join((p.extract_text() or "") for p in reader.pages)
+        return True, text, ""
+    except Exception as e:
+        return False, "", f"PDF 读取失败: {e}"
 
-    target = os.path.abspath(args.dir)
-    report = args.report
+
+def _check_source_consistency(entry: dict, item_meta: dict, pdf_text: str) -> list[str]:
+    """原文一致性校验：专名缩写与关键数字须可回溯至对应存证 PDF 或原始标题。"""
+    errs = []
+    if not pdf_text.strip():
+        return errs
+    haystack = (pdf_text + "\n" + (item_meta.get("original_title") or "")).lower()
+    body = entry.get("body", "")
+
+    # 1. 关键数字校验（排除日期如 11月6日 / 2026年 及 1~2 位纯整数序数）
+    body_no_dates = re.sub(r"\d{4}年|\d{1,2}月\d{1,2}日", " ", body)
+    for num_tok in set(re.findall(r"\b\d[\d,]*\.\d+\b|\b\d{1,3}(?:,\d{3})+\b", body_no_dates)):
+        norm = num_tok.replace(",", "")
+        if num_tok not in haystack and norm not in haystack.replace(",", ""):
+            errs.append(f"[{entry['id']}] 正文数字 {num_tok!r} 无法回溯至对应存证 PDF 原文")
+
+    # 2. 英文专名缩写校验（3位及以上全大写缩写，排除通用白名单）
+    for acr in set(re.findall(r"\b[A-Z]{3,8}\b", body)):
+        if acr in COMMON_ACRONYM_WHITELIST:
+            continue
+        if acr.lower() not in haystack:
+            errs.append(f"[{entry['id']}] 正文专名缩写 {acr!r} 无法回溯至对应存证 PDF 原文")
+    return errs
+
+
+def run_quality_gate(target_dir: str, report_filename: str | None = None) -> tuple[bool, list[str], list[str]]:
+    """执行 fail-closed 质量与内容安全门禁，返回 (passed, errors, warnings)。"""
+    target = os.path.abspath(target_dir)
+    report = report_filename
     if report is None:
         cands = [f for f in os.listdir(target) if "国际大宗商品与衍生品市场日报" in f and f.endswith(".md")]
         if not cands:
-            print("[错误] 未找到日报文件，请用 --report 指定。")
-            sys.exit(1)
+            return False, ["未找到日报文件，请用 --report 指定。"], []
         report = sorted(cands)[0]
     rp = os.path.join(target, report)
+    if not os.path.exists(rp):
+        return False, [f"日报文件不存在：{rp}"], []
 
     entries = parse_report(rp)
     errors, warnings = [], []
+
+    if not entries:
+        errors.append("日报条目数为 0")
+        return False, errors, warnings
 
     # 红线 1：板块
     secs = []
@@ -112,21 +162,30 @@ def main():
     if ids != list(range(1, len(ids) + 1)):
         errors.append(f"编号不连续：{ids}")
 
-    # 编号与物理文件前缀一致 + 来源引用行 1:1 比对
+    # 编号与物理文件前缀一致 + 来源引用行 1:1 比对 + PDF 魔数与原文一致性校验
     manifest_path = os.path.join(target, "download_manifest.json")
     src_ok, src_missing = 0, []
+    mitems = {}
+    pdf_texts = {}
     if os.path.exists(manifest_path):
         m = json.load(open(manifest_path, encoding="utf-8"))
-        mitems = {x["id"]: x for x in m["items"]}
+        mitems = {x["id"]: x for x in m.get("items", [])}
         file_ids = sorted(mitems)
         if file_ids != ids:
             errors.append(f"日报编号与存证清单编号不一致：日报 {len(ids)} 条 / 清单 {len(file_ids)} 条")
-        for x in m["items"]:
+        for x in m.get("items", []):
             if not x["local_filename"].startswith(f"[{x['id']}] "):
                 errors.append(f"PDF 文件名前缀与编号不符：{x['local_filename']}")
-            if not os.path.exists(os.path.join(target, x["local_filename"])):
-                errors.append(f"物理存证缺失：[{x['id']}] {x['local_filename']}")
-        # 来源行：缺漏、site/url/date 与清单不符均判为错误
+            pdf_p = os.path.join(target, x["local_filename"])
+            ok_pdf, txt_pdf, err_pdf = _extract_pdf_text_checked(pdf_p)
+            if not ok_pdf:
+                errors.append(f"[{x['id']}] {err_pdf}：{x['local_filename']}")
+            else:
+                pdf_texts[x["id"]] = txt_pdf
+            if x.get("suspect_historical"):
+                errors.append(f"[{x['id']}] 命中历史预置库标记为疑似旧稿，已拦截（禁止旧稿冒充当日）")
+            if x.get("requires_manual_confirm") and not x.get("manual_confirmed"):
+                warnings.append(f"[{x['id']}] 标记为需人工确认（来源未校验或低置信度兜底）")
         for e in entries:
             it = mitems.get(e["id"])
             if it is None:
@@ -146,9 +205,9 @@ def main():
             if not mismatched:
                 src_ok += 1
     else:
-        warnings.append("未找到 download_manifest.json，跳过来源引用行校验")
+        errors.append("缺失 download_manifest.json，fail-closed 拒绝放行")
 
-    # 红线 3 / 4 及内容保真度校验（反套话、反截断、反重复、日期对齐）
+    # 红线 3 / 4 及内容安全与保真度校验
     seen_titles = set()
     prohibited_body_phrases = [
         "Exchanges Index:", "根据官方公布的原始文书披露",
@@ -159,8 +218,6 @@ def main():
         "相关举措有助于各类实体企业与专业投资机构前瞻评估走势",
         "多资产配置与风险对冲工具在应对极端市场波动中具有关键防御价值"
     ]
-    # 页眉行情条噪音：仅当机构名后紧跟指数点位（如 108,401.70 +1,456.23）时判废，
-    # 避免把正当引用「FTSE Mondo Visione 交易所指数」的来源名误杀。
     prohibited_body_patterns = [
         re.compile(r"FTSE Mondo Visione[^\u3002\uff0c]{0,30}\d{2,3},\d{3}"),
         re.compile(r"\+\d{1,3},\d{3}\.\d{2}"),
@@ -168,6 +225,12 @@ def main():
     truncation_hangs = ["行政", "刷", "超智", "并", "与", "及", "在", "等以及"]
 
     for e in entries:
+        # 注入与原始 HTML 拦截
+        inj_t = detect_injection(e["title"])
+        inj_b = detect_injection(e["body"])
+        if inj_t or inj_b:
+            errors.append(f"[{e['id']}] 检测到疑似内容注入或脚本标签：{inj_t + inj_b}")
+
         t, b = count_units(e["title"]), count_units(e["body"])
         if not (TITLE_MIN <= t <= TITLE_MAX):
             errors.append(f"[{e['id']}] 标题 {t} 字符，越界（须 {TITLE_MIN}~{TITLE_MAX}）：{e['title']}")
@@ -176,31 +239,28 @@ def main():
         if re.search(r"^\s*[-*+]\s+", e["body"], re.M):
             warnings.append(f"[{e['id']}] 正文疑似含分点罗列，应改为自然段落流")
 
-        # 标题去重与残句截断校验
         if e["title"] in seen_titles:
             errors.append(f"[{e['id']}] 标题重复出现：{e['title']}")
         seen_titles.add(e["title"])
-        
+
         if re.search(r"（\d+）$", e["title"]):
             errors.append(f"[{e['id']}] 标题包含机械流水号：{e['title']}")
-        
+
         for hang in truncation_hangs:
             if e["title"].endswith(hang):
                 errors.append(f"[{e['id']}] 标题疑似生硬截断残句（以'{hang}'结尾）：{e['title']}")
                 break
 
-        # 正文反套话与反伪事实噪音校验（零幻视铁律）
         for bad_p in prohibited_body_phrases:
             if bad_p in e["body"]:
-                errors.append(f"[{e['id']}] 正文触碰零幻视红线，包含模板套话或页面噪音：'{bad_p}'")
+                errors.append(f"[{e['id']}] 正文包含模板套话或页面噪音：'{bad_p}'")
                 break
         for pat in prohibited_body_patterns:
             m_pat = pat.search(e["body"])
             if m_pat:
-                errors.append(f"[{e['id']}] 正文触碰零幻视红线，疑似混入页眉行情条：'{m_pat.group(0)[:30]}'")
+                errors.append(f"[{e['id']}] 正文疑似混入页眉行情条：'{m_pat.group(0)[:30]}'")
                 break
-                
-        # 来源行日期与正文开头日期一致性校验
+
         if e.get("date"):
             m_dt = re.search(r"-(\d{1,2})-(\d{1,2})", e["date"])
             if m_dt:
@@ -208,6 +268,10 @@ def main():
                 m_body_dt = re.search(r"^(\d+月\d+日)", e["body"])
                 if m_body_dt and m_body_dt.group(1) != expected_date_cn:
                     errors.append(f"[{e['id']}] 正文开头日期({m_body_dt.group(1)})与来源行日期({expected_date_cn})脱节")
+
+        # 原文一致性回溯校验
+        if e["id"] in pdf_texts and e["id"] in mitems:
+            errors.extend(_check_source_consistency(e, mitems[e["id"]], pdf_texts[e["id"]]))
 
     print(f"日报：{rp}")
     print(f"条目：{len(entries)} 篇")
@@ -222,11 +286,23 @@ def main():
     for w in warnings:
         print(f"[警告] {w}")
     if errors:
-        print(f"\n❌ 质量门禁未通过，共 {len(errors)} 项：")
+        print(f"\n[FAIL] 质量门禁未通过，共 {len(errors)} 项：")
         for x in errors:
             print(f"    - {x}")
+        return False, errors, warnings
+    print("\n[PASS] 四大质量红线与原文一致性校验全部通过。")
+    return True, errors, warnings
+
+
+def main():
+    ap = argparse.ArgumentParser(description="内参日报四大质量红线与内容安全门禁校验")
+    ap.add_argument("--dir", required=True, help="目标存证目录")
+    ap.add_argument("--report", default=None, help="日报文件名（默认按目录日期推断）")
+    args = ap.parse_args()
+
+    passed, _, _ = run_quality_gate(args.dir, args.report)
+    if not passed:
         sys.exit(1)
-    print("\n✅ 四大质量红线全部通过。")
 
 
 if __name__ == "__main__":

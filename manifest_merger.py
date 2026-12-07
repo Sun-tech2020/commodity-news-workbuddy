@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Wave 3 Manifest Merger & Harmonizer (v6.1.0 智能感知与人工审核适配版)
-自动扫描并合并由策略 A (Direct)、策略 B (Cross-Search)、策略 C (Penetrator) 产出的所有 raw manifest：
+Wave 3 Manifest Merger & Harmonizer (v6.2.0 合规门禁与人工审核适配版)
+自动扫描并合并由策略 A (Direct)、策略 B (Cross-Search) 产出的所有 raw manifest：
 1. 自动读取目标目录下的所有 manifest_strategy_*_raw.json 文件；
 2. 动态感知当前目录下的真实物理 PDF（完美支持用户人工在文件夹中随手删除不满意文章）；
 3. 依据三大板块智能判定规则校准分类：
@@ -23,6 +23,28 @@ import re
 import hashlib
 import argparse
 import pypdf
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
+def _log_merger_audit(target_dir, event):
+    audit_path = os.path.join(target_dir, "security_audit.jsonl")
+    try:
+        from datetime import datetime, timezone
+        payload = {"ts": datetime.now(timezone.utc).isoformat(), "module": "manifest_merger", **event}
+        with open(audit_path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(payload, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+
+def _check_pdf_magic(pdf_path):
+    try:
+        with open(pdf_path, "rb") as f:
+            return f.read(5).startswith(b"%PDF-")
+    except Exception:
+        return False
 
 CATEGORY_PRIORITY = {
     "一、交易所动态": 1,
@@ -119,7 +141,7 @@ def classify_item_category(title, site, orig_cat=None):
         "国际证监会组织", "iosco", "安大略省证券委员会", "osc",
         "印度证券交易委员会", "sebi", "bafin", "asic", "bcsc"
     ]
-    if any(s in site_lower for s in reg_official_sites) and not any(m in site_lower for m in ["mondo", "yahoo", "newsnow", "bloomberg", "spglobal"]):
+    if any(s in site_lower for s in reg_official_sites) and not any(m in site_lower for m in ["mondo", "yahoo", "newsnow"]):
         return "三、监管动态"
         
     reg_keywords = [
@@ -144,7 +166,7 @@ def classify_item_category(title, site, orig_cat=None):
         "欧洲期货交易所", "eurex", "香港交易所", "hkex", "新加坡交易所", "sgx",
         "大阪交易所", "ose", "多伦多交易所", "tmx", "fia", "isda", "dmist", "期货业协会"
     ]
-    if any(s in site_lower for s in exch_official_sites) and not any(m in site_lower for m in ["mondo", "yahoo", "newsnow", "bloomberg", "spglobal"]):
+    if any(s in site_lower for s in exch_official_sites) and not any(m in site_lower for m in ["mondo", "yahoo", "newsnow"]):
         return "一、交易所动态"
         
     exch_entities = [
@@ -201,20 +223,41 @@ def merge_and_finalize_manifest(target_dir, update_history=True):
             try:
                 with open(dl_path, "r", encoding="utf-8") as f:
                     dl_data = json.load(f)
-                    all_raw_items = dl_data.get("items", [])
+                    raw_fallback = dl_data.get("items", []) if isinstance(dl_data, dict) else []
+                    verified_fallback = []
+                    for it in raw_fallback:
+                        lf = it.get("local_filename", "")
+                        full_p = os.path.join(target_dir, lf) if lf else ""
+                        if full_p and os.path.exists(full_p) and _check_pdf_magic(full_p):
+                            it["fallback_source"] = "download_manifest.json"
+                            it["requires_manual_confirm"] = True
+                            it["binary_verified"] = True
+                            verified_fallback.append(it)
+                    all_raw_items = verified_fallback
                     if all_raw_items:
-                        print(f"    Loaded {len(all_raw_items)} items fallback from download_manifest.json")
+                        _log_merger_audit(target_dir, {
+                            "action": "FALLBACK_LOAD_DOWNLOAD_MANIFEST",
+                            "count": len(all_raw_items),
+                            "requires_manual_confirm": True,
+                        })
+                        print(f"    [!] Loaded {len(all_raw_items)} verified items from download_manifest.json fallback (需人工确认来源)")
             except Exception as e:
                 print(f"[!] Error reading download_manifest.json fallback: {e}")
                 
     if not all_raw_items:
-        # 直接从目录中真实存在的 .pdf 文件中逆向重构条目
-        print("    [!] Scanning physical .pdf files in directory to construct manifest...")
+        # 仅在无任何 raw manifest 时从目录内物理 PDF 重建，严禁写死日期或伪造来源 URL
+        print("    [!] Scanning physical .pdf files in directory (逆向重建 / 来源未校验，需人工确认)...")
+        m_dir_date = re.search(r"(\d{4}-\d{2}-\d{2})", os.path.basename(os.path.abspath(target_dir)))
+        inferred_dir_date = m_dir_date.group(1) if m_dir_date else ""
         pdf_files = [f for f in os.listdir(target_dir) if f.endswith(".pdf") and not f.startswith("__temp_swap_")]
         for pf in sorted(pdf_files):
-            # 格式可能为 [1] Site-Title.pdf 或 Site_01_Title.pdf
+            full_p = os.path.join(target_dir, pf)
+            magic_ok = _check_pdf_magic(full_p)
+            if not magic_ok:
+                print(f"    [!] Skip invalid PDF (missing %PDF- magic): {pf}")
+                continue
             clean_name = pf[:-4]
-            site = "官方新闻"
+            site = "待人工核验来源"
             title = clean_name
             if clean_name.startswith("[") and "]" in clean_name:
                 after_bracket = clean_name.split("]", 1)[1].strip()
@@ -226,24 +269,32 @@ def merge_and_finalize_manifest(target_dir, update_history=True):
                     title = after_bracket
             all_raw_items.append({
                 "tier": "P1" if ("Mondo" in site or "FOW" in site) else "P2" if any(s in site for s in ["CFTC", "CME", "ICE", "LME", "FIA", "FCA", "雅虎", "NewsNow", "SEC", "ISDA", "DMIST", "SEBI", "ESMA", "Nasdaq", "NFA", "IOSCO", "ETimes"]) else "P3",
-                "strategy": "B" if ("Mondo" in site or "FOW" in site) else "A" if any(s in site for s in ["CFTC", "CME", "ICE", "LME", "FIA", "FCA", "雅虎", "NewsNow", "SEC", "ISDA", "DMIST", "SEBI", "ESMA", "Nasdaq", "NFA", "IOSCO", "ETimes"]) else "C",
+                "strategy": "B" if ("Mondo" in site or "FOW" in site) else "A",
                 "site": site,
                 "category": "",
                 "original_title": title,
-                "publish_date": "2026-09-18",
-                "source_url": f"local://{pf}",
+                "publish_date": inferred_dir_date,
+                "source_url": "",
+                "source_note": "逆向重建 / 来源未校验",
+                "requires_manual_confirm": True,
                 "local_filename": pf,
-                "file_size_bytes": os.path.getsize(os.path.join(target_dir, pf)),
-                "status": "SUCCESS",
-                "binary_verified": True
+                "file_size_bytes": os.path.getsize(full_p),
+                "status": "NEEDS_MANUAL_CONFIRM",
+                "binary_verified": magic_ok
             })
-        print(f"    Reconstructed {len(all_raw_items)} items from physical PDF files.")
+        if all_raw_items:
+            _log_merger_audit(target_dir, {
+                "action": "REVERSE_RECONSTRUCT_FROM_PDF",
+                "count": len(all_raw_items),
+                "requires_manual_confirm": True,
+            })
+        print(f"    Reconstructed {len(all_raw_items)} items from physical PDF files (来源未校验，须人工确认).")
                 
     print(f"[*] Total raw items collected: {len(all_raw_items)}")
     
     def normalize_event_signature(title):
         clean = re.sub(r"[^\w\s]", " ", title.lower())
-        clean = re.sub(r"\b(mondo visione|bloomberg|reuters|fow insights)\b", "", clean)
+        clean = re.sub(r"\b(mondo visione|reuters|fow insights)\b", "", clean)
         words = [w for w in clean.split() if w not in ["the", "a", "an", "for", "to", "in", "on", "at", "of", "and", "with", "by", "as", "from"]]
         return " ".join(words[:6]) if len(words) >= 6 else " ".join(words)
 
@@ -450,7 +501,7 @@ def merge_and_finalize_manifest(target_dir, update_history=True):
     else:
         print("[*] Testing mode: Skipped updating global deduplication history.")
         
-    print(f"\n🎉 Successfully merged and generated download_manifest.json with {len(final_items)} synchronized items!")
+    print(f"\n[OK] Successfully merged and generated download_manifest.json with {len(final_items)} synchronized items!")
     return final_manifest
 
 if __name__ == "__main__":

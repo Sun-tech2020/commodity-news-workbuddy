@@ -50,8 +50,8 @@ def main():
     # 1. 环境预检
     check_environment()
     
-    # 2. 目录解析
-    target_dir = config_loader.get_target_dir(args.date, args.dir)
+    # 2. 目录解析（三参调用，避免 --dir 错位落入 category_suffix）
+    target_dir = config_loader.get_target_dir(args.date, "", args.dir)
     print(f"📅 运行日期: {args.date}")
     print(f"📂 存证路径: {target_dir}")
     print(f"⚙️ 配置文件: {config_loader.CONFIG_PATH}")
@@ -68,7 +68,7 @@ def main():
     
     if res.returncode == 0:
         print("\n" + "✔"*60)
-        print(f"🎉 底层新闻采集与高保真 PDF 物理存证已全部完成！(总耗时: {elapsed:.1f}s)")
+        print(f"[OK] 底层新闻采集与高保真 PDF 物理存证已全部完成！(总耗时: {elapsed:.1f}s)")
         print(f"📂 目标存证目录: {target_dir}")
         print(f"📋 清单文件: {os.path.join(target_dir, 'download_manifest.json')}")
         print("✔"*60 + "\n")

@@ -32,6 +32,7 @@ import pypdf
 from playwright.sync_api import sync_playwright
 from full_text_verifier import verify_full_text_integrity
 import config_loader
+import url_allowlist
 
 EXEMPT_KEYWORDS = [
     "regulation", "regulator", "regulatory", "compliance", "enforcement",
@@ -159,13 +160,12 @@ def fetch_fow_insights_articles(target_date):
             headless=True,
             args=[
                 "--disable-http2",
-                "--disable-blink-features=AutomationControlled",
                 "--no-sandbox",
                 "--disable-setuid-sandbox"
             ]
         )
         context = browser.new_context(
-            user_agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+            user_agent=config_loader.get_user_agent()
         )
         page = context.new_page()
         
@@ -382,7 +382,6 @@ def fetch_mondo_visione_articles(target_date, seen_urls):
             f"site:mondovisione.com after:{d_min} before:{d_max}",
             f"site:mondovisione.com {window['google_when']}"
         ]
-        import googlenewsdecoder
         for q in queries:
             g_url = f"https://news.google.com/rss/search?q={q.replace(' ', '+')}&hl=en-US&gl=US&ceid=US:en"
             f_g = safe_fetch_rss(g_url)
@@ -391,13 +390,6 @@ def fetch_mondo_visione_articles(target_date, seen_urls):
                 t_clean = re.sub(r"\s+-\s+Mondo Visione.*$", "", t, flags=re.IGNORECASE).strip()
                 link = entry.get("link", "")
                 dec_url = link
-                if "news.google.com" in link:
-                    try:
-                        res = googlenewsdecoder.new_decoderv1(link)
-                        if res and res.get("status") and res.get("decoded_url"):
-                            dec_url = res["decoded_url"]
-                    except Exception:
-                        pass
                 if dec_url in seen or t_clean in seen_titles:
                     continue
                 pub_d = parse_mondo_date_from_slug(dec_url)
@@ -424,8 +416,10 @@ def fetch_mondo_visione_articles(target_date, seen_urls):
         page_url = f"https://mondovisione.com/media-and-resources/news/?page={page_no}"
         html = None
         for retry in range(2):
+            if not url_allowlist.validate_and_log_url(page_url, caller="strategy_b_mondo"):
+                break
             try:
-                req = urllib.request.Request(page_url, headers={"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"})
+                req = urllib.request.Request(page_url, headers={"User-Agent": config_loader.get_user_agent()})
                 html = urllib.request.urlopen(req, timeout=8).read().decode("utf-8")
                 break
             except Exception:
@@ -479,9 +473,11 @@ def fetch_mondo_visione_articles(target_date, seen_urls):
     return articles
 
 def safe_fetch_rss(url, timeout=12):
-    """高鲁棒性 RSS 获取与解析器，具备沙箱代理自适应回退能力"""
+    """高鲁棒性 RSS 获取与解析器（仅访问公开白名单域名）"""
+    if not url_allowlist.validate_and_log_url(url, caller="strategy_b_rss"):
+        return feedparser.parse("")
     headers = {
-        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'User-Agent': config_loader.get_user_agent(),
         'Accept': 'application/rss+xml, application/xml, text/xml, */*'
     }
     req = urllib.request.Request(url, headers=headers)
@@ -498,7 +494,7 @@ def safe_fetch_rss(url, timeout=12):
     except Exception as e:
         last_err = e
         
-    # 2. 若代理阻断或报错（如 502/403），自动绕过代理直连重试
+    # 2. 若本地代理异常，回退标准直连重试
     try:
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         with opener.open(req, timeout=timeout) as resp:
@@ -575,19 +571,7 @@ def cross_search_public_articles(title, target_date, seen_urls, max_candidates=4
     return candidates
 
 def resolve_real_url(raw_url):
-    """解析真实 URL，通过 googlenewsdecoder 毫秒级直解原始媒体源落地页"""
-    if "news.google.com" in raw_url:
-        try:
-            import googlenewsdecoder
-            dec_res = googlenewsdecoder.new_decoderv1(raw_url)
-            if dec_res and dec_res.get("status") and dec_res.get("decoded_url"):
-                real = dec_res["decoded_url"]
-                if real.startswith("http://"):
-                    real = "https://" + real[7:]
-                return real
-        except Exception:
-            pass
-            
+    """规范化公开新闻 URL（移除第三方解码器依赖，仅做协议规范化）"""
     if raw_url.startswith("http://www.mondovisione.com/"):
         return raw_url.replace("http://www.mondovisione.com/", "https://mondovisione.com/")
     if raw_url.startswith("http://"):
@@ -602,7 +586,7 @@ def print_to_pdf_native(page, url, target_path):
     try:
         if url.endswith(".pdf") or ".pdf?" in url:
             import urllib.request
-            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"})
+            req = urllib.request.Request(url, headers={"User-Agent": config_loader.get_user_agent()})
             content = urllib.request.urlopen(req, timeout=15).read()
             with open(target_path, "wb") as f:
                 f.write(content)
@@ -710,13 +694,12 @@ def run_strategy_b(target_date, target_dir, source_filter="all", ignore_history=
                 headless=True,
                 args=[
                     "--disable-http2",
-                    "--disable-blink-features=AutomationControlled",
                     "--no-sandbox",
                     "--disable-setuid-sandbox"
                 ]
             )
             context = browser.new_context(
-                user_agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+                user_agent=config_loader.get_user_agent()
             )
             page = context.new_page()
             
@@ -763,6 +746,9 @@ def run_strategy_b(target_date, target_dir, source_filter="all", ignore_history=
                         joint_site_name = f"Mondo Visione（MV / {pub_source}）"
                         
                     real_pub_url = resolve_real_url(pub_url)
+                    if not url_allowlist.validate_and_log_url(real_pub_url, caller="strategy_b", log_dir=target_dir):
+                        print(f"    [!] Skipped by allowlist policy: {real_pub_url}")
+                        continue
                     print(f"    Candidate {c_idx}/{len(candidate_queue)}: {pub_source} -> {real_pub_url[:60]}...")
                     
                     if os.path.exists(raw_pdf_path):

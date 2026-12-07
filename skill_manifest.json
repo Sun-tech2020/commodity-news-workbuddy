@@ -1,0 +1,142 @@
+{
+  "schema_version": "1.0",
+  "purpose": "技能包供应链完整性清单：记录技能引用的全部执行脚本与规范文件的 SHA-256，执行前由 verify_skill_deps.py 校验（安全检测 2.2.1）。",
+  "detection_baseline_commit": "e8b4ff9",
+  "engineering_version": "v7.4.0",
+  "version_note": "各脚本随工程版本统一发布，单脚本不另行编号；完整性判定以 sha256 与 size 为准。",
+  "verify_command": "python3 ./verify_skill_deps.py",
+  "scripts": {
+    "config_loader.py": {
+      "version": "v7.4.0",
+      "sha256": "9e4d2ff4fe9547f1cb68b59ceea5727d422c515e8b406b5e10edac0e05a1f445",
+      "size": 3476
+    },
+    "execute_cat2_pipeline.py": {
+      "version": "v7.4.0",
+      "sha256": "344a330f0e6670cacf8bb9c2ffea67886867a173f3f15ec73622aff786a34ddc",
+      "size": 22049
+    },
+    "execute_cat3_pipeline.py": {
+      "version": "v7.4.0",
+      "sha256": "0a9878b344e15c0ed42a1b44e3a6e42fd0bad4f67d7138ef5119eef8b7d4bd81",
+      "size": 21772
+    },
+    "extract_pdf_texts.py": {
+      "version": "v7.4.0",
+      "sha256": "cc3d785f61e069c630216d80a0329faec3040e57b116bd1e375c52b4ba6ffa41",
+      "size": 5417
+    },
+    "full_text_verifier.py": {
+      "version": "v7.4.0",
+      "sha256": "b4e68b4d7a66f67b556b58d87606c2cd79bc4609da4e98c1fd97c19dd00fc4ad",
+      "size": 15517
+    },
+    "manifest_dedup_renumber.py": {
+      "version": "v7.4.0",
+      "sha256": "9047035bd1d1abea3d6a435f4e96ddc413ab4a81e81b7fbe1c10e584bde0f776",
+      "size": 5647
+    },
+    "manifest_merger.py": {
+      "version": "v7.4.0",
+      "sha256": "36283525efaf249366cedefe5669da3d7bac660b3a0eaa49c34716c1de4b2252",
+      "size": 25912
+    },
+    "preflight_net_check.py": {
+      "version": "v7.4.0",
+      "sha256": "2085d9cde4db5e5de99bfe4d8d9c1e0036de6cd684ca157c55dabcd49b4e2e72",
+      "size": 3860
+    },
+    "report_quality_checker.py": {
+      "version": "v7.4.0",
+      "sha256": "72620e80cebbcc35ebbea8ea95bcbe6b95263cd429058472f0ca4906d909a877",
+      "size": 13709
+    },
+    "report_source_backfill.py": {
+      "version": "v7.4.0",
+      "sha256": "7fc2667651563ee355a83a7a3692ef25339764bfe995842487cd908e153f1660",
+      "size": 4094
+    },
+    "run_daily.py": {
+      "version": "v7.4.0",
+      "sha256": "387fffa34fdbf693c10c599204893cf4a2171d703284c54a9bcb1aa23e6f7f10",
+      "size": 3152
+    },
+    "run_daily_pipeline.py": {
+      "version": "v7.4.0",
+      "sha256": "77f233652649578191beff456d89458723043bcf73d002229f049f1808b8c5d4",
+      "size": 15801
+    },
+    "strategy_a_capturer.py": {
+      "version": "v7.4.0",
+      "sha256": "07474a812e37bdaa6d0005d86c41a4655c1e67c34d0ced515226d9d629206166",
+      "size": 37553
+    },
+    "strategy_b_capturer.py": {
+      "version": "v7.4.0",
+      "sha256": "5c6d8537919a8b4b37da39a628086cb4383c27b150b4d4128df3dddd4ad57e73",
+      "size": 37773
+    },
+    "targeted_refetcher.py": {
+      "version": "v7.4.0",
+      "sha256": "f3fe1e27e4ed7c6ca4171431f08ca2ba68240498151493dc290b386ca36945e0",
+      "size": 8956
+    },
+    "translate_manifest_to_report.py": {
+      "version": "v7.4.0",
+      "sha256": "b1c0d808e63d6447c7aeb06a5ae10c0c1c024bd615c2f4e8510c3ea240d1b4d2",
+      "size": 33403
+    },
+    "url_allowlist.py": {
+      "version": "v7.4.0",
+      "sha256": "95b5d63e5026303c387ea281d93837e9e4d9594fe546dd2507a41af573519f95",
+      "size": 5159
+    },
+    "verify_skill_deps.py": {
+      "version": "v7.4.0",
+      "sha256": "fbdbed41915021c38d83b63a7dccf9b54a4f0f3cfc18a62abad87092bfbf09e1",
+      "size": 2858
+    }
+  },
+  "policy_files": {
+    "Commodity_News_Capturer.skill": {
+      "version": "v7.4.0",
+      "sha256": "014913f277c121191e7894289539132e18f2e29bca53cab56323d8511a0c2822",
+      "size": 14852
+    },
+    "Commodity_News_Translator.skill": {
+      "version": "v7.4.0",
+      "sha256": "d6f039a2aae4a9fd16ab2b26e0cb7488d06d1352c2abedbc3abcac7cf3dd263a",
+      "size": 5532
+    },
+    ".workbuddy/skills/commodity-news-daily/SKILL.md": {
+      "version": "v7.4.0",
+      "sha256": "1a4e59322f5d0835e0c2ac44714f9f23fed94e67ab6023045a649f07f506b0ea",
+      "size": 3119
+    },
+    "WORKBUDDY_INSTRUCTIONS.md": {
+      "version": "v7.4.0",
+      "sha256": "66385366a0fe2bffec7b7f982cd5603d7f8df37ea859de0e5d4dab7843cef7c7",
+      "size": 6982
+    },
+    "News_Sources_Registry.md": {
+      "version": "v7.4.0",
+      "sha256": "f575b1a9c7a648c91608df8a5414114548466a2f4323f01075ff1931aedb9c3d",
+      "size": 18385
+    },
+    "config.json": {
+      "version": "v7.4.0",
+      "sha256": "1d98484ccbdc2bbf8d18f15918a174daf095372c80ad5d2e78f8c37ebdf8e4d2",
+      "size": 1622
+    },
+    "run.bat": {
+      "version": "v7.4.0",
+      "sha256": "a99eca71996f06f59174e310a5ddf6e023cd03e76dd8b2f16c0ac0770bd4f02f",
+      "size": 4130
+    },
+    "requirements.txt": {
+      "version": "v7.4.0",
+      "sha256": "c304029f0399a6f04654ed15dc8b752368d7d0518f9f0ff5fc5106812dfe08ea",
+      "size": 74
+    }
+  }
+}

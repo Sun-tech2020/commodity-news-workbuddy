@@ -52,6 +52,8 @@ def get_target_dir(target_date, category_suffix="", cli_dir=None):
         return final_dir
     
     if category_suffix:
+        if any(sep in category_suffix for sep in ("/", "\\", "..", ":")):
+            raise ValueError(f"非法的 category_suffix 路径字符: {category_suffix!r}")
         cleaned = category_suffix.strip().strip("()（）[]【】")
         if cleaned:
             category_suffix = f"（{cleaned}）"
@@ -64,9 +66,12 @@ def get_target_dir(target_date, category_suffix="", cli_dir=None):
         os.makedirs(final_dir, exist_ok=True)
     except Exception as e:
         print(f"[!] 警告：创建 Obsidian 目录失败 ({final_dir}): {e}")
-        # 安全回退至本地工作区
+        # 安全回退至本地工作区（带异常保护）
         final_dir = os.path.join(SCRIPT_DIR, folder_name)
-        os.makedirs(final_dir, exist_ok=True)
+        try:
+            os.makedirs(final_dir, exist_ok=True)
+        except Exception as e2:
+            raise RuntimeError(f"创建本地回退目录失败 ({final_dir}): {e2}") from e2
         print(f"[!] 自动回退保存至本地工作区: {final_dir}")
         print(f"[!] 提示：请在 config.json 的 'obsidian_news_dir' 中填入你电脑上正确的 Obsidian 新闻文件夹绝对路径！")
         

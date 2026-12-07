@@ -1,4 +1,5 @@
 import config_loader
+import url_allowlist
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
@@ -105,15 +106,11 @@ def fetch_and_save_pdf(candidate, target_dir, target_date, category="二、市�
     source_name = candidate["source"]
     link = candidate["link"]
     
-    # 尝试解析 Google News 重定向
+    # 仅允许公开白名单域名访问与留痕
     resolved_url = link
-    try:
-        import googlenewsdecoder
-        res = googlenewsdecoder.new_decod_response(link, interval=1)
-        if res.get("status") and res.get("decoded_url"):
-            resolved_url = res.get("decoded_url")
-    except Exception:
-        pass
+    if not url_allowlist.validate_and_log_url(resolved_url, caller="targeted_refetcher", log_dir=target_dir):
+        print(f"    [!] 目标 URL 不在公开白名单内，已拦截: {resolved_url}")
+        return None
 
     pdf_filename = f"全网检索（{clean_filename(source_name)}）-{clean_filename(title)}.pdf"
     pdf_path = os.path.join(target_dir, pdf_filename)
@@ -123,7 +120,7 @@ def fetch_and_save_pdf(candidate, target_dir, target_date, category="二、市�
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         context = browser.new_context(
-            user_agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
+            user_agent=config_loader.get_user_agent(),
             viewport={"width": 1280, "height": 900}
         )
         page = context.new_page()
@@ -134,7 +131,7 @@ def fetch_and_save_pdf(candidate, target_dir, target_date, category="二、市�
             # 尝试关闭常见弹窗与遮罩
             try:
                 page.evaluate("""() => {
-                    const popups = document.querySelectorAll('.modal, .popup, .overlay, #cookie-banner, .banner, .paywall-prompt');
+                    const popups = document.querySelectorAll('.modal, .popup, .overlay, #cookie-banner, .banner');
                     popups.forEach(el => el.remove());
                 }""")
             except Exception:

@@ -17,8 +17,6 @@ import argparse
 import urllib.error
 import urllib.request
 
-BROWSER_UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-              "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
 PROJECT_UA = "CommodityNewsScraper/2.0 (commodity_news_agent@internal.com)"
 
 # (名称, URL, UA 类型, 是否关键)
@@ -43,7 +41,7 @@ TIMEOUT = 12
 def probe(url: str, ua: str):
     """返回 (状态码, 耗时秒, 错误描述)"""
     req = urllib.request.Request(url, headers={
-        "User-Agent": BROWSER_UA if ua == "browser" else PROJECT_UA,
+        "User-Agent": PROJECT_UA,
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     })
     t0 = time.time()

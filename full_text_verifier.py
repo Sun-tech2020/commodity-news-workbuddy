@@ -54,9 +54,7 @@ CONSENT_BANNER_PATTERNS = [
     r"we and our partners process personal data",
     r"accept all cookies",
     r"cookie preferences",
-    r"your choices regarding cookies and identifiers",
-    r"bloomberg required cookies",
-    r"bloomberg advertising cookies"
+    r"your choices regarding cookies and identifiers"
 ]
 
 # 3. 需排除的样板、导航、版权与社交分享文本
@@ -215,40 +213,79 @@ def verify_full_text_integrity(
 
 def audit_and_cleanup_directory(target_dir: str, delete_invalid: bool = True) -> Dict[str, Any]:
     """
-    扫描并清洗指定目录下的所有 PDF 文件：
-    1. 逐个核验全文完整度；
-    2. 若不是全文，直接从磁盘物理删除；
-    3. 自动同步更新所有 manifest JSON 清单文件。
+    扫描并核验指定目录内属于本系统 manifest 白名单的 PDF 文件：
+    1. 仅校验属于 manifest 白名单的产物文件，严禁触碰目录内非本技能产物（如用户个人 PDF）；
+    2. 若未通过全文完整度核验，移入 _quarantine 隔离目录并记录待删清单与审计日志，禁止静默物理删除；
+    3. 同步更新 manifest JSON 清单文件。
     """
-    print(f"\n[*] Starting Full-Text Integrity Audit & Cleanup on: {target_dir}")
+    import shutil
+    from datetime import datetime, timezone
+
+    print(f"\n[*] Starting Full-Text Integrity Audit on: {target_dir}")
     if not os.path.exists(target_dir):
         print(f"[!] Directory not found: {target_dir}")
-        return {"audited": 0, "passed": 0, "deleted": 0}
-        
+        return {"audited": 0, "passed": 0, "deleted": 0, "quarantined": 0}
+
+    manifest_files = [f for f in os.listdir(target_dir) if f.startswith("manifest_") or f == "download_manifest.json"]
+    manifest_whitelist = set()
+    for m_file in manifest_files:
+        try:
+            with open(os.path.join(target_dir, m_file), "r", encoding="utf-8") as f:
+                m_data = json.load(f)
+            for it in m_data.get("items", []):
+                if it.get("local_filename"):
+                    manifest_whitelist.add(it["local_filename"])
+        except Exception:
+            pass
+
     pdf_files = [f for f in os.listdir(target_dir) if f.endswith(".pdf")]
-    deleted_files = set()
+    quarantined_files = set()
     passed_files = []
-    
+    quarantine_dir = os.path.join(target_dir, "_quarantine")
+    audit_path = os.path.join(target_dir, "security_audit.jsonl")
+
     for pdf_name in sorted(pdf_files):
+        if manifest_whitelist and pdf_name not in manifest_whitelist:
+            print(f"  [SKIP] 非本系统 manifest 产物，跳过不触碰: {pdf_name}")
+            continue
         pdf_path = os.path.join(target_dir, pdf_name)
         is_full, reason, stats = verify_full_text_integrity(pdf_path)
-        
+
         if not is_full:
-            print(f"  ❌ REJECTED (Non-Full-Text): {pdf_name}")
-            print(f"     Reason: {reason}")
+            print(f"  [REJECT] (Non-Full-Text): {pdf_name} | Reason: {reason}")
             if delete_invalid:
                 try:
-                    os.remove(pdf_path)
-                    print(f"     🗑️  Physically deleted: {pdf_name}")
-                    deleted_files.add(pdf_name)
+                    os.makedirs(quarantine_dir, exist_ok=True)
+                    dst = os.path.join(quarantine_dir, pdf_name)
+                    shutil.move(pdf_path, dst)
+                    quarantined_files.add(pdf_name)
+                    print(f"     -> Moved to _quarantine (需用户确认后清理): {dst}")
+                    try:
+                        with open(audit_path, "a", encoding="utf-8") as af:
+                            af.write(json.dumps({
+                                "ts": datetime.now(timezone.utc).isoformat(),
+                                "module": "full_text_verifier",
+                                "action": "QUARANTINE_PDF",
+                                "file": pdf_name,
+                                "reason": reason,
+                            }, ensure_ascii=False) + "\n")
+                    except Exception:
+                        pass
                 except Exception as e:
-                    print(f"     [!] Failed to delete file: {e}")
+                    print(f"     [!] Failed to quarantine file: {e}")
         else:
-            print(f"  ✅ PASSED: {pdf_name} ({stats['valid_words_count']} words, {stats['valid_paragraphs_count']} paras)")
+            print(f"  [PASS] {pdf_name} ({stats['valid_words_count']} words, {stats['valid_paragraphs_count']} paras)")
             passed_files.append(pdf_name)
-            
+
+    if quarantined_files:
+        pending_path = os.path.join(quarantine_dir, "pending_delete_list.json")
+        try:
+            with open(pending_path, "w", encoding="utf-8") as pf:
+                json.dump({"pending_files": sorted(quarantined_files), "requires_user_confirm": True}, pf, indent=2, ensure_ascii=False)
+        except Exception:
+            pass
+
     # 更新所有 manifest json 文件
-    manifest_files = [f for f in os.listdir(target_dir) if f.startswith("manifest_") or f == "download_manifest.json"]
     for m_file in manifest_files:
         m_path = os.path.join(target_dir, m_file)
         try:
@@ -258,14 +295,12 @@ def audit_and_cleanup_directory(target_dir: str, delete_invalid: bool = True) ->
             new_items = []
             for it in items:
                 loc = it.get("local_filename", "")
-                # 检查是否是被删除的文件
-                if loc in deleted_files or any(loc.endswith(df) for df in deleted_files):
+                if loc in quarantined_files or any(loc.endswith(df) for df in quarantined_files):
                     continue
-                # 检查物理文件是否存在
                 if loc and not os.path.exists(os.path.join(target_dir, loc)):
                     continue
                 new_items.append(it)
-                
+
             data["items"] = new_items
             data["total_captured"] = len(new_items)
             with open(m_path, "w", encoding="utf-8") as f:
@@ -273,12 +308,13 @@ def audit_and_cleanup_directory(target_dir: str, delete_invalid: bool = True) ->
             print(f"[*] Updated manifest: {m_file} (Retained {len(new_items)} items)")
         except Exception as e:
             print(f"[!] Error updating manifest {m_file}: {e}")
-            
+
     summary = {
-        "audited": len(pdf_files),
+        "audited": len(passed_files) + len(quarantined_files),
         "passed": len(passed_files),
-        "deleted": len(deleted_files),
-        "deleted_list": list(deleted_files)
+        "deleted": len(quarantined_files),
+        "quarantined": len(quarantined_files),
+        "deleted_list": sorted(quarantined_files)
     }
     print(f"\n🎉 Audit completed: {len(pdf_files)} checked, {len(passed_files)} passed, {len(deleted_files)} deleted.")
     return summary

@@ -13,6 +13,9 @@ rem    set PYTHON_BIN=C:\path\to\python.exe && run.bat    强制指定解释器
 rem =============================================================================
 
 setlocal enabledelayedexpansion
+chcp 65001 >nul 2>nul
+set "PYTHONUTF8=1"
+set "PYTHONIOENCODING=utf-8"
 
 set "SCRIPT_DIR=%~dp0"
 cd /d "%SCRIPT_DIR%"
@@ -62,7 +65,55 @@ for /f "tokens=*" %%v in ('"!PYFOUND!" --version 2^>^&1') do echo  版本: %%v
 echo ==============================================================
 echo.
 
-"!PYFOUND!" "%SCRIPT_DIR%run_daily_pipeline.py" %*
+rem ---- 严格参数白名单校验（防止 CWE-78 命令注入，拒绝 & | < > ^ % 等元字符）----
+set "SAFE_ARGS="
+:parse_args
+if "%~1"=="" goto :args_ok
+set "ARG=%~1"
+echo "!ARG!" | findstr /r "[&|<>^%%;]" >nul
+if not errorlevel 1 (
+    echo [错误] 检测到非法命令行元字符，已拒绝执行: !ARG!
+    endlocal
+    exit /b 2
+)
+if /i "!ARG!"=="--date" (
+    shift
+    if "%~1"=="" (
+        echo [错误] --date 缺少参数值
+        endlocal
+        exit /b 2
+    )
+    echo "%~1" | findstr /r "^\"[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]\"$" >nul
+    if errorlevel 1 (
+        echo [错误] --date 格式必须为 YYYY-MM-DD
+        endlocal
+        exit /b 2
+    )
+    set "SAFE_ARGS=!SAFE_ARGS! --date "%~1""
+    shift
+    goto :parse_args
+)
+if /i "!ARG!"=="--ignore-history" (
+    set "SAFE_ARGS=!SAFE_ARGS! --ignore-history"
+    shift
+    goto :parse_args
+)
+if /i "!ARG!"=="--help" (
+    set "SAFE_ARGS=!SAFE_ARGS! --help"
+    shift
+    goto :parse_args
+)
+if /i "!ARG!"=="-h" (
+    set "SAFE_ARGS=!SAFE_ARGS! -h"
+    shift
+    goto :parse_args
+)
+echo [错误] 不支持的参数: !ARG!
+endlocal
+exit /b 2
+
+:args_ok
+"!PYFOUND!" "%SCRIPT_DIR%run_daily_pipeline.py" !SAFE_ARGS!
 
 endlocal
 exit /b %ERRORLEVEL%

@@ -1,53 +1,44 @@
 ---
 name: commodity-news-daily
-description: 国际大宗商品与衍生品市场每日新闻采编。当用户说"爬取今天的一类/二类/三类新闻并生成日报"、"爬取某日期的一类新闻"或类似的每日采编指令时使用。负责调度五波次采集流水线、执行终审四查、跑质量门禁并交付三段式日报。
+description: 国际大宗商品与衍生品市场每日公开新闻采集与三段式日报排序归档。当用户发出每日采编或历史日期补采指令时使用。
 ---
 
-# 每日新闻采编与日报生成
+# 每日新闻采编与日报归档
 
-本技能是该项目唯一采编入口。**用户只发一句采编指令，你必须自动完成全部六个环节，中途不要求用户补发任何指令。**
+本技能是该项目唯一采编入口。**只读与可逆操作（检索、抓取、合并、排序）可自动执行；删除、覆盖等不可逆动作必须输出清单并经用户显式确认后方可执行。**
 
 ## 前置（每次执行前）
 
-1. 先完整阅读项目根目录下的 `WORKBUDDY_INSTRUCTIONS.md`，以其为最高执行规范。
-2. **网络体检（必做，约 10 秒）**：运行 `python3 preflight_net_check.py`。
+1. 先完整阅读项目根目录下的 `./WORKBUDDY_INSTRUCTIONS.md`。
+2. **依赖完整性校验（必做）**：执行 `python3 ./verify_skill_deps.py`，核对 `./skill_manifest.json` 中各脚本版本与 SHA-256 校验和，校验失败即中止执行。
+3. **网络体检（必做，约 10 秒）**：执行 `python3 ./preflight_net_check.py`。
    - 退出码 0 → 继续；
-   - 退出码 1（致命故障）→ **停止采集**，把失败清单与处置建议原样告诉用户（多为代理节点失效或未开 TUN 模式），修好后再重跑本步；
-   - CME/Nasdaq/LME 显示 WARN 属正常（站点反爬），不阻断。
-3. 运行环境自检：优先使用本机已装好依赖的 Python 解释器（run.sh 会自动探测候选路径；也可手动 `python3 -c "import playwright, bs4, feedparser, pypdf, googlenewsdecoder"` 验证）。
+   - 退出码 1（致命故障）→ 停止采集，把失败清单与处置建议告知用户。
+4. **环境自检**：`python3 -c "import playwright, bs4, feedparser, pypdf"` 验证核心依赖。
 
-## 执行链条（指令 → 六个环节）
+## 采集合规边界
 
-用户指令映射：
+- 仅采集公开可访问页面（官方交易所、监管机构及公开资讯源）；
+- 不伪造 UA/浏览器指纹、不切换 IP、不破解验证码、不规避 HTTP 403 与付费墙；
+- 付费授权或强反爬商业站点不纳入自动化采集链路，由人工定向查阅或官方授权渠道获取。
+
+## 执行链条
 
 | 用户说 | 执行 |
 |---|---|
-| 爬取今天的一类新闻并生成日报 | `python3 run_daily_pipeline.py --category 一` |
-| 爬取今天的二类新闻并生成日报 | `python3 run_daily_pipeline.py --category 二` |
-| 爬取今天的三类新闻并生成日报 | `python3 run_daily_pipeline.py --category 三` |
-| 爬取 YYYY-MM-DD 的一类新闻 | `python3 run_daily_pipeline.py --category 一 --date YYYY-MM-DD` |
+| 爬取今天的一类新闻并生成日报 | `python3 ./run_daily_pipeline.py --category 一` |
+| 爬取今天的二类新闻并生成日报 | `python3 ./run_daily_pipeline.py --category 二` |
+| 爬取今天的三类新闻并生成日报 | `python3 ./run_daily_pipeline.py --category 三` |
+| 爬取 YYYY-MM-DD 的一类新闻 | `python3 ./run_daily_pipeline.py --category 一 --date YYYY-MM-DD` |
 
-每个指令的完整链条：
-
-1. **Wave 1–3 采集**：运行上述流水线命令（策略 A 官方源 / 策略 B FOW 与 Mondo Visione / 策略 C 彭博穿透）。
-2. **Wave 4 合并**：manifest 合并、跨源去重、全局重编号。
-3. **Wave 5 出报**：编译三段式日报（一、交易所动态 / 二、市场动态 / 三、监管动态）。
-4. **Wave 6 终审四查（强制，见 `WORKBUDDY_INSTRUCTIONS.md` 第六节）**：
-   - 查主题相关性：剔除与大宗商品、衍生品、交易所、金融监管无关的泛科技/泛金融公关稿（纯 AI 发布、电商/支付功能、加密行情评论、培训招生、会议预告、数字身份/HR 科技等）；
-   - 查时效：剔除旧稿与已失效公告；
-   - 查重复：同一事件多源只留一篇；
-   - 查幻视：正文专名与数字必须能在存证 PDF 原文中找到，找不到即剔除或依据原文重写。
-5. **收尾**：删除被剔除条目的 PDF 与 manifest 记录，全局重编号使 [1]~[N] 连续且与 PDF 文件名前缀一致。
-6. **门禁复核**：运行 `python3 report_quality_checker.py --dir "<目标存证目录>"`，四大红线全绿方可交付。
+完整流程：
+1. **Wave 1–2 采集**：运行上述流水线命令（策略 A 官方公开源 / 策略 B FOW 与 Mondo Visione 公开检索）。
+2. **Wave 3 合并**：`./manifest_merger.py` 执行 manifest 合并、跨源去重、全局 `[1]~[N]` 编号。
+3. **Wave 4 排序与门禁**：`./translate_manifest_to_report.py` 按三大板块排序并自动调用 `./report_quality_checker.py` 执行 **fail-closed 质量与原文一致性门禁**，未通过即中止交付。
+4. **人工终审四查**：业务人员对照编号存证 PDF 复核主题相关性、时效、重复及专名/数字一致性。
+5. **收尾隔离（不可逆操作须确认）**：被剔除的本技能 manifest 白名单内条目移入目标目录下的 `_quarantine/` 隔离目录并生成 `pending_delete_list.json` 与 `security_audit.jsonl`，**经用户显式确认后再清理**，严禁静默物理删除或触碰非本技能产物；重编号仅针对保留的白名单条目。
 
 ## 交付
 
-- 日报落盘：`{config.json 的 obsidian_news_dir}/{YYYY-MM-DD} 新闻（类别后缀）/`（路径未配置时自动回退本地工作区并提示）。
-- 向用户汇报：终稿篇数与板块分布、终审剔除篇数及理由、门禁结果、存证目录位置。
-- 若官方源采集为零（日报只剩 Mondo Visione 等个别来源），主动提示用户检查国际网络/代理（见手册 FAQ Q0），不要静默交付残缺覆盖的日报。
-
-## 铁律
-
-- 门禁未全绿不得交付；宁可少几篇，不可混一篇主题无关稿。
-- 严禁凭印象编造正文；一切数字与专名回溯存证 PDF。
-- 命名铁律：目录与日报文件名带中文全角括号类别后缀（一）（二）（三）。
+- 日报落盘：`{config.json 的 obsidian_news_dir}/{YYYY-MM-DD} 新闻（类别后缀）/`（未配置时自动回退本地工作区并提示）。
+- 向用户汇报：终稿篇数与板块分布、隔离待删清单、门禁结果、存证目录位置。

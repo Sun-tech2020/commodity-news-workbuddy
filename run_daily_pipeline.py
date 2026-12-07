@@ -11,15 +11,13 @@
 - 爬虫策略解耦与对应脚本：
   * 策略 A: 直接解析与下载 (17 个官方与公开聚合源) -> strategy_a_capturer.py
   * 策略 B: 抓取标题 + 全网二次检索公开全文 (英国期货期权世界 FOW Insights 与 Mondo Visione MV) -> strategy_b_capturer.py
-  * 策略 C: 专有高防穿透下载 (彭博社 Bloomberg, 标普全球洞察 S&P Global) -> strategy_c_penetrator.py
-  * 人工: 人工协同重点巡检 (金融时报 FT, MarketScreener, 商业标准报, NSE/NCDEX)
+  * 人工: 人工协同重点巡检 (金融时报 FT, MarketScreener, 商业标准报, NSE/NCDEX 等付费或强反爬商业站点，不纳入自动化采集)
 
-- 调度分波 Wave 1(策略 A 直接抓取) -> Wave 2(策略 B 抓标题二次搜索) -> Wave 3(策略 C 专有穿透) -> Wave 4(Merger) -> Wave 5(Translator)：
+- 调度分波 Wave 1(策略 A 直接抓取) -> Wave 2(策略 B 抓标题二次搜索) -> Wave 3(Merger) -> Wave 4(Translator + 质量门禁 fail-closed)：
   1. Wave 1: 策略 A -> CFTC, CME, ICE, LME, FIA, DMIST, NewsNow, 雅虎财经, 纳斯达克, SEBI, SEC, FCA, ISDA, NFA, ESMA, 印度经济时报, IOSCO (共 17 站直接下载)
-  2. Wave 2: 策略 B -> 英国期货期权世界 (FOW Insights) 与 Mondo Visione (MV) 全量抓取 (抓标题+全网二次检索)
-  3. Wave 3: 策略 C -> 彭博社 (Bloomberg), 标普全球洞察 (S&P Global) 专有高防穿透下载
-  4. Wave 4: 存证汇总与全局重命名 (manifest_merger.py)
-  5. Wave 5: 零幻视日报翻译生成 (translate_manifest_to_report.py)
+  2. Wave 2: 策略 B -> 英国期货期权世界 (FOW Insights) 与 Mondo Visione (MV) 公开新闻检索抓取
+  3. Wave 3: 存证汇总与全局重命名 (manifest_merger.py)
+  4. Wave 4: 日报翻译生成与质量门禁校验 (translate_manifest_to_report.py + report_quality_checker.py)
 """
 
 import os
@@ -28,19 +26,11 @@ import time
 import argparse
 import subprocess
 
-def verify_pipeline_invariants(script_dir):
-    """防回退硬性检查：确保核心穿透信道与知乎 BPC 机制未被后续迭代误删"""
-    strat_c_file = os.path.join(script_dir, "strategy_c_penetrator.py")
-    if os.path.exists(strat_c_file):
-        with open(strat_c_file, "r", encoding="utf-8") as f:
-            content = f.read()
-            if "site:bnnbloomberg.ca" not in content:
-                print("\n🚨 [FATAL ERROR] 架构防回退警报：strategy_c_penetrator.py 丢失了 BNN Bloomberg 官方无墙穿透信道！")
-                print("   请勿将检索词改回易导致 403 的裸请求主站 (site:bloomberg.com/news)！")
-                sys.exit(1)
-            if "googlenewsdecoder" not in content:
-                print("\n🚨 [FATAL ERROR] 架构防回退警报：strategy_c_penetrator.py 丢失了 googlenewsdecoder 直解机制！")
-                sys.exit(1)
+# 统一 UTF-8 标准输出，避免 Windows GBK 控制台编码异常
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 def run_command(cmd_args, step_name):
     print(f"\n==================================================")
@@ -186,14 +176,13 @@ def main():
             pass
     
     script_dir = os.path.dirname(os.path.abspath(__file__))
-    verify_pipeline_invariants(script_dir)
     
     strat_a_script = os.path.join(script_dir, "strategy_a_capturer.py")
     strat_b_script = os.path.join(script_dir, "strategy_b_capturer.py")
-    strat_c_script = os.path.join(script_dir, "strategy_c_penetrator.py")
     refetch_script = os.path.join(script_dir, "targeted_refetcher.py")
     merger_script = os.path.join(script_dir, "manifest_merger.py")
     translator_script = os.path.join(script_dir, "translate_manifest_to_report.py")
+    checker_script = os.path.join(script_dir, "report_quality_checker.py")
     
     print(f"🚀 启动大宗商品与衍生品日报全自动流水线 (v7.1.0 策略与分类解耦版)")
     print(f"📌 选定信息源类别: 【{category_name}】")
@@ -222,9 +211,9 @@ def main():
         
     # ---------------- 一类信息源主流程 ----------------
     print("\n" + "="*80)
-    print("📢【执行一类信息源自动化采集】（涵盖 21 个自动化抓取站，并提示 4 个人工巡检站）")
+    print("📢【执行一类信息源自动化采集】（仅限公开可访问页面，并提示人工巡检站）")
     print("="*80)
-    print("ℹ️  人工协同巡检提示：金融时报、MarketScreener、商业标准报、NSE/NCDEX 由值班人员日常浏览分享。")
+    print("ℹ️  人工协同巡检提示：金融时报、MarketScreener、商业标准报、NSE/NCDEX 及彭博/标普全球等需授权或强反爬站点由值班人员日常定向查阅。")
     
     # ---------------- Wave 1: 策略 A (17 个官方机构与公开聚合源直接解析与下载) ----------------
     print(f"\n>>> 🌊 进入 Wave 1 (策略 A: 官方机构与公开聚合源直接解析与下载，共 17 站，单站 0~3 篇) <<<")
@@ -249,21 +238,15 @@ def main():
                 break
             run_command([sys.executable, refetch_script, "--query", ans, "--date", target_date, "--dir", base_dir], f"靶向重搜换源: {ans}")
     
-    # ---------------- Wave 3: 策略 C (头部商业媒体专有高防穿透下载) ----------------
-    print(f"\n>>> 🌊 进入 Wave 3 (策略 C: 头部商业媒体高防穿透通道，彭博社与标普全球，单站 0~3 篇) <<<")
-    cmd_c = [sys.executable, strat_c_script, "--date", target_date, "--dir", base_dir]
-    if args.ignore_history:
-        cmd_c.append("--ignore-history")
-    run_command(cmd_c, "步骤 3: Wave 3 (策略 C - 彭博社与标普全球专有高防穿透抓取)")
+    # ---------------- Wave 3: Merger (存证汇总与全局重命名) ----------------
+    print(f"\n>>> 🌊 进入 Wave 3 (存证汇总、三大板块排序与全局 [1]~[N] 重命名) <<<")
+    run_command([sys.executable, merger_script, "--dir", base_dir], "步骤 3: Wave 3 (Manifest 汇总与全局物理重命名)")
     
-    # ---------------- Wave 4: Merger (存证汇总与全局重命名) ----------------
-    print(f"\n>>> 🌊 进入 Wave 4 (存证汇总、三大板块排序与全局 [1]~[N] 重命名) <<<")
-    run_command([sys.executable, merger_script, "--dir", base_dir], "步骤 4: Wave 4 (Manifest 汇总与全局物理重命名)")
-    
-    # ---------------- Wave 5: Translator (零幻视日报翻译出报) ----------------
-    print(f"\n>>> 🌊 进入 Wave 5 (零幻视翻译出报) <<<")
+    # ---------------- Wave 4: Translator (规范日报翻译出报 + 质量门禁 fail-closed) ----------------
+    print(f"\n>>> 🌊 进入 Wave 4 (规范翻译出报与质量门禁校验) <<<")
     cmd_trans = [sys.executable, translator_script, "--date", target_date, "--dir", base_dir, "--category", category_suffix]
-    run_command(cmd_trans, "步骤 5: Wave 5 (三段式零幻视专业市场日报生成)")
+    run_command(cmd_trans, "步骤 4: Wave 4 (三段式规范市场日报生成)")
+    run_command([sys.executable, checker_script, "--dir", base_dir], "步骤 5: 质量门禁 fail-closed 复核")
     
     print(f"\n🎉 全流程执行完毕！")
     expected_report = os.path.join(base_dir, f"{target_date} 国际大宗商品与衍生品市场日报{category_suffix}.md")

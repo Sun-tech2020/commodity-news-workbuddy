@@ -83,13 +83,20 @@ if /i "!ARG!"=="--date" (
         endlocal
         exit /b 2
     )
-    echo "%~1" | findstr /r "^\"[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]\"$" >nul
+    set "DATEVAL=%~1"
+    echo "!DATEVAL!"|findstr /r "[&|<>^%%; ]" >nul
+    if not errorlevel 1 (
+        echo [错误] --date 参数包含非法字符: !DATEVAL!
+        endlocal
+        exit /b 2
+    )
+    echo(!DATEVAL!|findstr /r "^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$" >nul
     if errorlevel 1 (
         echo [错误] --date 格式必须为 YYYY-MM-DD
         endlocal
         exit /b 2
     )
-    set "SAFE_ARGS=!SAFE_ARGS! --date "%~1""
+    set "SAFE_ARGS=!SAFE_ARGS! --date "!DATEVAL!""
     shift
     goto :parse_args
 )

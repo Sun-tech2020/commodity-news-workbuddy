@@ -13,13 +13,13 @@
     },
     "execute_cat2_pipeline.py": {
       "version": "v7.4.0",
-      "sha256": "344a330f0e6670cacf8bb9c2ffea67886867a173f3f15ec73622aff786a34ddc",
-      "size": 22049
+      "sha256": "41adc9d372be914803299f0407330b066c3d5a2bace1be9447f96c1a5ad4c7bc",
+      "size": 21995
     },
     "execute_cat3_pipeline.py": {
       "version": "v7.4.0",
-      "sha256": "0a9878b344e15c0ed42a1b44e3a6e42fd0bad4f67d7138ef5119eef8b7d4bd81",
-      "size": 21772
+      "sha256": "46fa67ca41f4b9d80ac13a9f62c1bcd22f1c81b67bf9286c1d00c0978b20421e",
+      "size": 21718
     },
     "extract_pdf_texts.py": {
       "version": "v7.4.0",

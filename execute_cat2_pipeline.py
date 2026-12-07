@@ -263,7 +263,7 @@ print(f"[*] Manifest saved to: {manifest_path}")
 report_file = os.path.join(target_dir, f"{target_date} 国际大宗商品与衍生品市场日报（二）.md")
 with open(report_file, "w", encoding="utf-8") as f:
     f.write(f"# {target_date} 国际大宗商品与衍生品市场日报（二）\n\n")
-    f.write("> **报告编制说明**：本报告严格基于二类外围协同信息源（涵盖德国 BaFin、香港 SFC、新加坡 MAS、澳大利亚 APRA、英国央行 BoE、德意志银行及 TradingView 等）的原始存证全文编制。所有条目均已完成魔数校验与全文审计，采用客观规范的内部市场动态快报体呈现。\n\n")
+    f.write("> **报告编制说明**：本报告严格基于二类外围协同信息源（涵盖德国 BaFin、香港 SFC、新加坡 MAS、澳大利亚 APRA、英国央行 BoE、德意志银行及 TradingView 等）的原始存证全文编制，采用客观规范的内部市场动态快报体呈现。\n\n")
     
     cats = ["一、交易所动态", "二、市场动态", "三、监管动态"]
     for c in cats:

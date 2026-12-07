@@ -83,8 +83,8 @@
     },
     "translate_manifest_to_report.py": {
       "version": "v7.4.0",
-      "sha256": "6ccdbbeec6ad4f5faef7bb041682c4aa67ccea6106eb3b86a2823b3e8dd1277f",
-      "size": 33825
+      "sha256": "11767e6cf2acf57d27c737f90ce701683578bdc13eb838015f474bcffcddacf0",
+      "size": 33840
     },
     "url_allowlist.py": {
       "version": "v7.4.0",

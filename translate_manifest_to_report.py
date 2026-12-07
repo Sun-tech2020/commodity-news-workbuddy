@@ -10,6 +10,7 @@ import os
 import sys
 import json
 import re
+import hashlib
 import argparse
 import shutil
 import time

@@ -16,7 +16,7 @@
   "core_capabilities": [
     "Pre-Execution Classification Confirmation Rule (强制前置分类确认机制：任务触发时若未指定类别，必须先向用户问清确认执行哪一类信息源爬取：一类主责源、二类外围协同源、三类交易所协同源)",
     "Category-Annotated Output Naming Rule (类别后缀括号标注铁律：每日生成的新闻目录及日报文件必须按类别标注后缀括号，例如 <YYYY-MM-DD> 新闻（一） 及 <YYYY-MM-DD> 国际大宗商品与衍生品市场日报（一）.md，支持（一）、（二）、（一、二）或（所有）)",
-    "Strategy-Decoupled Crawler Architecture (爬虫策略解耦架构：strategy_a_capturer.py 直接解析与下载；strategy_b_capturer.py 抓标题与公开二次检索；manifest_merger.py 存证合并；translate_manifest_to_report.py 板块排序与门禁出报。仅保留公开可访问策略)",
+    "Strategy-Decoupled Crawler Architecture (爬虫策略解耦架构：strategy_a_capturer.py 直接解析与下载；strategy_b_capturer.py 抓标题与公开二次检索；manifest_merger.py 存证合并；translate_manifest_to_report.py 板块归类、基于存证 PDF 的中文初稿与门禁出报。仅保留公开可访问策略)",
     "Priority-Staged Execution Pipeline (优先级分波流水线：Wave 1 策略 A 官方公开源；Wave 2 策略 B FOW 与 Mondo Visione 公开检索；Wave 3 存证汇总与全局重编号；Wave 4 板块排序与 fail-closed 门禁)",
     "Strict Physical Date in PDF Verification (PDF 物理正文日期严格核验：下载落盘的 PDF 文本内部必须明确包含 T 或 T-1 的物理日期标记，未命中或为历史旧闻标记剔除并移入 _quarantine/ 隔离区，经用户显式确认后清理)",
     "Zero-Quota Tolerance for Stale Sources (零容忍历史旧闻凑数：若某站点在 T/T-1 无新发布，合法捕获篇数为 0 篇，严禁回溯抓取几天前或几个月前的旧闻)",
@@ -28,7 +28,7 @@
     "Strategy B Public Cross-Search (针对英国期货期权世界 FOW Insights 与 Mondo Visione 抓取标题并在 Google/全网二次检索公开全文并联合溯源，仅访问公开页面)",
     "Targeted Article Refetcher & Cross-Search (靶向文章重搜与多源补全机制 targeted_refetcher.py：针对人工审核提出的残缺文章，自动全网发散搜索替代公开源，自动核验并无缝追加合并)",
     "Live HTTP 200 & Article Detail URL Assertion (单篇详情页真实探活与特征校验，严禁频道列表页与 404 伪链接)",
-    "Decoupled Capturer-Sorting Workflow (采集与排序严格解耦：Capturer 专职真实 PDF 存证与 Manifest 输出；排序环节消费 Manifest 完成三大板块归类、[1]~[N] 连续编号与门禁校验；译文用词由报送同事在终审中人工修正)",
+    "Decoupled Capturer-Sorting Workflow (采集与出报严格解耦：Capturer 专职真实 PDF 存证与 Manifest 输出；出报环节消费 Manifest 完成三大板块归类、以存证 PDF 原文事实为基础生成标注低置信度的中文初稿、[1]~[N] 连续编号与门禁校验；报送同事在终审中逐条复核并修正译文用词)",
     "Reversible Cleanup & Explicit Confirmation (可逆清理与显式确认：剔除条目一律移入 _quarantine/ 隔离区并输出 pending_delete_list.json 与 security_audit.jsonl，删除、覆盖等不可逆动作须用户显式确认，严禁静默物理删除或触碰非本技能产物)",
     "Minimum Body Length Enforcement (正文有效字数不足的条目标记剔除并移入隔离区，不作不可逆销毁)",
     "Dynamic Registry Reader (自动解析本地 News_Sources_Registry.md 获取抓取源，注册表仅含公开可访问站点)",
@@ -153,7 +153,7 @@
           "wave_id": "Wave 4 (板块排序与 fail-closed 质量门禁)",
           "target_scope": "基于 download_manifest.json 全量存证资产",
           "mandatory_execution_command": "python3 ./translate_manifest_to_report.py --date <YYYY-MM-DD> --dir \"<YYYY-MM-DD> 新闻（一）\" --category 一",
-          "output_artifact": "按三大板块排序并完成 [1]~[N] 编号闭环的日报归档清单；出报后自动调用 report_quality_checker.run_quality_gate() 执行包含原文一致性校验的 fail-closed 门禁，未通过即中止交付。中文译文用词由报送同事在终审环节人工修正确认。"
+          "output_artifact": "按三大板块排序并完成 [1]~[N] 编号闭环的日报归档清单；中文标题与正文初稿以对应编号存证 PDF 原文事实为基础生成，兜底产物标注低置信度并强制人工复核，不复用历史稿件、不改写日期、不含写死行情数字；出报后自动调用 report_quality_checker.run_quality_gate() 执行包含原文一致性校验的 fail-closed 门禁，未通过即中止交付。报送同事在终审环节逐条复核并修正译文用词。"
         }
       ]
     }

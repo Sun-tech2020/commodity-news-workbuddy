@@ -100,23 +100,23 @@
   "policy_files": {
     "Commodity_News_Capturer.skill": {
       "version": "v7.4.0",
-      "sha256": "014913f277c121191e7894289539132e18f2e29bca53cab56323d8511a0c2822",
-      "size": 14852
+      "sha256": "568cffe3d4342acbd4297ec5ff9f13fed141739a45152cfd4f2f63d2c3b89e37",
+      "size": 15170
     },
     "Commodity_News_Translator.skill": {
       "version": "v7.4.0",
-      "sha256": "d6f039a2aae4a9fd16ab2b26e0cb7488d06d1352c2abedbc3abcac7cf3dd263a",
-      "size": 5532
+      "sha256": "e19662c4c71fc32819aa1997817636b09b13c664691c68b9974a9dd5812a7508",
+      "size": 6191
     },
     ".workbuddy/skills/commodity-news-daily/SKILL.md": {
       "version": "v7.4.0",
-      "sha256": "1a4e59322f5d0835e0c2ac44714f9f23fed94e67ab6023045a649f07f506b0ea",
-      "size": 3119
+      "sha256": "b6d5f8e8e2ab09616dba8f794730dc8c5e8c0bc8f705935633d52e8115a0b86a",
+      "size": 3297
     },
     "WORKBUDDY_INSTRUCTIONS.md": {
       "version": "v7.4.0",
-      "sha256": "66385366a0fe2bffec7b7f982cd5603d7f8df37ea859de0e5d4dab7843cef7c7",
-      "size": 6982
+      "sha256": "1ea9e1529ea38de8d8f01a272d7227eefb12ca59cab9fe3e8d1650bb0e2e62b2",
+      "size": 7438
     },
     "News_Sources_Registry.md": {
       "version": "v7.4.0",

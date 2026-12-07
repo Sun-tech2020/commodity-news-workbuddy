@@ -1,6 +1,6 @@
 ---
 name: commodity-news-daily
-description: 国际大宗商品与衍生品市场每日公开新闻采集与三段式日报排序归档。当用户发出每日采编或历史日期补采指令时使用。
+description: 国际大宗商品与衍生品市场每日公开新闻采集、三段式日报排序与基于存证 PDF 的中文初稿归档。当用户发出每日采编或历史日期补采指令时使用。
 ---
 
 # 每日新闻采编与日报归档
@@ -34,8 +34,8 @@ description: 国际大宗商品与衍生品市场每日公开新闻采集与三�
 完整流程：
 1. **Wave 1–2 采集**：运行上述流水线命令（策略 A 官方公开源 / 策略 B FOW 与 Mondo Visione 公开检索）。
 2. **Wave 3 合并**：`./manifest_merger.py` 执行 manifest 合并、跨源去重、全局 `[1]~[N]` 编号。
-3. **Wave 4 排序与门禁**：`./translate_manifest_to_report.py` 按三大板块排序并自动调用 `./report_quality_checker.py` 执行 **fail-closed 质量与原文一致性门禁**，未通过即中止交付。
-4. **人工终审四查**：业务人员对照编号存证 PDF 复核主题相关性、时效、重复及专名/数字一致性。
+3. **Wave 4 排序、初稿与门禁**：`./translate_manifest_to_report.py` 按三大板块归类排序，以对应编号存证 PDF 原文事实为基础生成标注低置信度的中文初稿，并自动调用 `./report_quality_checker.py` 执行 **fail-closed 质量与原文一致性门禁**，未通过即中止交付。
+4. **人工终审四查**：业务人员对照编号存证 PDF 复核主题相关性、时效、重复及专名/数字一致性，并逐条修正确认译文用词。
 5. **收尾隔离（不可逆操作须确认）**：被剔除的本技能 manifest 白名单内条目移入目标目录下的 `_quarantine/` 隔离目录并生成 `pending_delete_list.json` 与 `security_audit.jsonl`，**经用户显式确认后再清理**，严禁静默物理删除或触碰非本技能产物；重编号仅针对保留的白名单条目。
 
 ## 交付

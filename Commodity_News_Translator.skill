@@ -2,22 +2,23 @@
   "skill_name": "Commodity_News_Translator",
   "version": "5.0.0",
   "author": "Antigravity Intelligence System",
-  "type": "Deterministic_Category_Sorting_And_Archive",
-  "description": "国际大宗商品与衍生品市场每日新闻的三大板块排序、[1]~[N] 连续编号与来源元数据透传归档。不生成或复用中文译文，译文用词由报送同事在终审环节人工修正确认。当采编流水线完成存证、需要输出排序归档清单时使用。",
+  "type": "Deterministic_Category_Sorting_And_PDF_Grounded_Drafting",
+  "description": "国际大宗商品与衍生品市场每日新闻的三大板块归类排序、[1]~[N] 连续编号与来源元数据透传归档，并以对应编号存证 PDF 原文事实为基础生成中文标题与正文初稿，由报送同事终审逐条复核确认译文。当采编流水线完成存证、需输出日报归档清单时使用。",
   "scope_and_boundary": {
     "in_scope": [
       "按【一、交易所动态】【二、市场动态】【三、监管动态】三大板块对清单条目归类与排序",
       "[1]~[N] 全局连续重编号，并同步两阶段安全重命名物理 PDF、更新 download_manifest.json",
       "来源平台、原文 URL、发布时间等元数据单向透传与三方一致性校验",
+      "以对应编号存证 PDF 原文事实为基础生成中文标题与正文初稿，兜底产物标注低置信度并强制人工复核",
       "出报后强制调用 fail-closed 质量门禁"
     ],
     "out_of_scope": [
-      "不生成、不复用、不改写任何中文译文正文或标题",
-      "不设历史译文库、不设兜底写作模板、不设术语字典与写作模板库",
+      "不复用、不整段套用任何历史译文或预置稿件；不设历史译文库",
+      "不使用含写死行情点位、价格、来源或标题的兜底模板；不设术语字典与写作模板库",
       "不执行日期改写；条目日期一律原样取自对应编号存证 PDF 与 manifest",
       "不以任何内部文件、内参报送底稿或研究底稿作为蒸馏、语料或模板来源"
     ],
-    "human_feedback_loop": "报送同事在日常使用与终审中及时修正译文用词，项目组据此针对性调优提示词模板、术语规范与快报撰写标准，形成人工纠偏反馈闭环。本技能不承担自动翻译质量优化，亦不沉淀任何语料。"
+    "human_feedback_loop": "报送同事在日常使用与终审中及时修正译文用词，项目组据此针对性调优提示词模板、术语规范与快报撰写标准，形成人工纠偏反馈闭环。初稿生成严格以本日存证 PDF 原文事实为基础，不以任何内部文件、内参报送底稿或研究底稿作为蒸馏或语料来源，亦不沉淀任何语料。"
   },
   "core_capabilities": [
     "Three-Tier Categorization (三大板块归类排序：一、交易所动态 / 二、市场动态 / 三、监管动态，板块内按全局顺序统一编号)",
@@ -25,6 +26,7 @@
     "Two-Phase Safe PDF Renaming (两阶段安全重命名：先临时改名再落定，避免同名覆盖与编号错位)",
     "Strict Source Metadata Provenance (来源平台、原文 URL、发布时间 100% 单向透传自 download_manifest.json 与存证 PDF，严禁臆造、拼接或改写)",
     "Category-Annotated Output Naming (生成的存证目录及日报文件按类别标注中文全角括号后缀，如（一）、（二）、（一、二）或（所有）)",
+    "PDF-Grounded Chinese Drafting (基于存证 PDF 的中文初稿：以对应编号存证 PDF 原文事实为基础生成标题与正文初稿，兜底产物标注低置信度并强制人工复核；正文专名与数字须能回溯原文，不复用历史稿件、不写死行情点位、不改写日期)",
     "Fail-Closed Quality Gate (出报后强制调用 report_quality_checker.run_quality_gate()，含 PDF 魔数、注入标签拦截、疑似历史稿件拦截与正文专名/数字回溯原文的原文一致性校验；未通过即中止交付)",
     "Reversible Cleanup (剔除条目移入 _quarantine/ 隔离区并输出待删清单与审计日志，经用户显式确认后清理；重编号仅针对保留的白名单条目)"
   ],

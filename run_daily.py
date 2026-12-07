@@ -11,6 +11,11 @@ import time
 import argparse
 import subprocess
 
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, SCRIPT_DIR)
 
@@ -27,7 +32,7 @@ def check_environment():
     
     if missing_deps:
         print("\n" + "="*60)
-        print("🚨 [环境提示] 检测到以下必要的 Python 依赖包尚未安装:")
+        print("[!] [环境提示] 检测到以下必要的 Python 依赖包尚未安装:")
         for d in missing_deps:
             print(f"   - {d}")
         print("\n请在终端中运行以下命令完成一键安装:")
@@ -43,18 +48,18 @@ def main():
     parser.add_argument("--ignore-history", action="store_true", help="是否忽略去重历史进行全量重采")
     args = parser.parse_args()
 
-    print("\n" + "★"*60)
-    print("   🌐 国际大宗商品与衍生品市场新闻自动化采编流水线")
-    print("★"*60)
+    print("\n" + "="*60)
+    print("   国际大宗商品与衍生品市场新闻自动化采编流水线")
+    print("="*60)
     
     # 1. 环境预检
     check_environment()
     
     # 2. 目录解析（三参调用，避免 --dir 错位落入 category_suffix）
     target_dir = config_loader.get_target_dir(args.date, "", args.dir)
-    print(f"📅 运行日期: {args.date}")
-    print(f"📂 存证路径: {target_dir}")
-    print(f"⚙️ 配置文件: {config_loader.CONFIG_PATH}")
+    print(f"[*] 运行日期: {args.date}")
+    print(f"[*] 存证路径: {target_dir}")
+    print(f"[*] 配置文件: {config_loader.CONFIG_PATH}")
     
     # 3. 驱动调度执行底层流水线
     pipeline_script = os.path.join(SCRIPT_DIR, "run_daily_pipeline.py")
@@ -67,13 +72,13 @@ def main():
     elapsed = time.time() - start_time
     
     if res.returncode == 0:
-        print("\n" + "✔"*60)
+        print("\n" + "="*60)
         print(f"[OK] 底层新闻采集与高保真 PDF 物理存证已全部完成！(总耗时: {elapsed:.1f}s)")
-        print(f"📂 目标存证目录: {target_dir}")
-        print(f"📋 清单文件: {os.path.join(target_dir, 'download_manifest.json')}")
-        print("✔"*60 + "\n")
+        print(f"[*] 目标存证目录: {target_dir}")
+        print(f"[*] 清单文件: {os.path.join(target_dir, 'download_manifest.json')}")
+        print("="*60 + "\n")
     else:
-        print(f"\n❌ 流水线执行过程中遇到异常，退出码: {res.returncode}")
+        print(f"\n[FAIL] 流水线执行过程中遇到异常，退出码: {res.returncode}")
         sys.exit(res.returncode)
 
 if __name__ == "__main__":

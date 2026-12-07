@@ -786,7 +786,7 @@ def run_strategy_a(target_date, target_dir, site_filter=None, ignore_history=Fal
                 os.remove(raw_pdf_path)
                 continue
                 
-            print(f"    ✅ Verified Strategy A PDF: {file_size // 1024} KB | Pages: {num_pages} | Valid Words: {stats.get('valid_words_count', word_count)}")
+            print(f"    [OK] Verified Strategy A PDF: {file_size // 1024} KB | Pages: {num_pages} | Valid Words: {stats.get('valid_words_count', word_count)}")
             
             verified_items.append({
                 "tier": tier,
@@ -816,7 +816,7 @@ def run_strategy_a(target_date, target_dir, site_filter=None, ignore_history=Fal
             "items": verified_items
         }, f, indent=2, ensure_ascii=False)
         
-    print(f"\n🎉 Strategy A finished! Captured {len(verified_items)} items. Manifest: {manifest_path}")
+    print(f"\n[DONE] Strategy A finished! Captured {len(verified_items)} items. Manifest: {manifest_path}")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Strategy A Capturer (Direct Web / Native Capture for 17 Official/Public Sources)")

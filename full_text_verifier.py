@@ -16,6 +16,11 @@ import json
 import pypdf
 from typing import Tuple, Dict, Any, List
 
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
 # 1. 国际主流媒体与财经专栏付费墙/会员阻断模式
 PAYWALL_PATTERNS = [
     r"already a member\? sign in",
@@ -316,7 +321,7 @@ def audit_and_cleanup_directory(target_dir: str, delete_invalid: bool = True) ->
         "quarantined": len(quarantined_files),
         "deleted_list": sorted(quarantined_files)
     }
-    print(f"\n🎉 Audit completed: {len(pdf_files)} checked, {len(passed_files)} passed, {len(deleted_files)} deleted.")
+    print(f"\n[DONE] Audit completed: {len(pdf_files)} checked, {len(passed_files)} passed, {len(quarantined_files)} quarantined.")
     return summary
 
 if __name__ == "__main__":

@@ -798,7 +798,7 @@ def run_strategy_b(target_date, target_dir, source_filter="all", ignore_history=
                         os.remove(raw_pdf_path)
                         continue
                         
-                    print(f"    ✅ Verified Strategy B Full-Text PDF: {file_size // 1024} KB | Pages: {num_pages} | Valid Words: {stats.get('valid_words_count', word_count)}")
+                    print(f"    [OK] Verified Strategy B Full-Text PDF: {file_size // 1024} KB | Pages: {num_pages} | Valid Words: {stats.get('valid_words_count', word_count)}")
                     
                     verified_items.append({
                         "tier": "P1",
@@ -834,7 +834,7 @@ def run_strategy_b(target_date, target_dir, source_filter="all", ignore_history=
             "items": verified_items
         }, f, indent=2, ensure_ascii=False)
         
-    print(f"\n🎉 Strategy B finished! Captured {len(verified_items)} items. Manifest: {manifest_path}")
+    print(f"\n[DONE] Strategy B finished! Captured {len(verified_items)} items. Manifest: {manifest_path}")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Strategy B Capturer (Title Scraping & Cross Search for FOW & Mondo Visione)")

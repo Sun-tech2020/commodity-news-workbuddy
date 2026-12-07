@@ -159,7 +159,7 @@ def fetch_and_save_pdf(candidate, target_dir, target_date, category="二、市�
             os.remove(pdf_path)
         return None
         
-    print(f"✅ 靶向换源成功落盘: {pdf_path}")
+    print(f"[OK] 靶向换源成功落盘: {pdf_path}")
     
     # 构造 manifest 项
     item = {
@@ -186,7 +186,7 @@ def main():
     target_dir = config_loader.get_target_dir(args.date, args.dir)
     os.makedirs(target_dir, exist_ok=True)
     
-    print(f"🔍 启动靶向重搜换源: '{args.query}' (日期: {args.date})")
+    print(f"[*] 启动靶向重搜换源: '{args.query}' (日期: {args.date})")
     candidates = search_candidate_sources(args.query)
     if not candidates:
         print(f"[!] 未检索到可用的公开替代候选源。")
@@ -203,7 +203,7 @@ def main():
             break  # 成功换源一篇即止
             
     if not saved_items:
-        print(f"[❌] 所有候选源均未能通过全文完整度审计。")
+        print(f"[FAIL] 所有候选源均未能通过全文完整度审计。")
         sys.exit(1)
         
     # 保存至专属 raw manifest
@@ -220,8 +220,8 @@ def main():
     with open(manifest_refetch_path, "w", encoding="utf-8") as f:
         json.dump({"items": existing_items}, f, ensure_ascii=False, indent=2)
         
-    print(f"\n🎉 靶向重搜完成！已写入: {manifest_refetch_path}")
-    print(f"💡 提示：您可以随时执行 python3 manifest_merger.py 重新触发汇总排序与重命名。")
+    print(f"\n[DONE] 靶向重搜完成！已写入: {manifest_refetch_path}")
+    print(f"[*] 提示：您可以随时执行 python3 manifest_merger.py 重新触发汇总排序与重命名。")
 
 if __name__ == "__main__":
     main()

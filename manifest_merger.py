@@ -21,6 +21,7 @@ import json
 import time
 import re
 import hashlib
+import shutil
 import argparse
 import pypdf
 
@@ -38,6 +39,38 @@ def _log_merger_audit(target_dir, event):
             f.write(json.dumps(payload, ensure_ascii=False) + "\n")
     except Exception:
         pass
+
+def _quarantine_pdf(target_dir, file_path_or_name, reason):
+    """将淘汰或冲突的 PDF 移入 _quarantine 隔离区并登记待删清单与审计日志，禁止静默物理删除。"""
+    src = file_path_or_name if os.path.isabs(file_path_or_name) else os.path.join(target_dir, file_path_or_name)
+    if not os.path.exists(src):
+        return
+    fname = os.path.basename(src)
+    quarantine_dir = os.path.join(target_dir, "_quarantine")
+    os.makedirs(quarantine_dir, exist_ok=True)
+    dst = os.path.join(quarantine_dir, fname)
+    if os.path.exists(dst):
+        stem, ext = os.path.splitext(fname)
+        dst = os.path.join(quarantine_dir, f"{stem}_{int(time.time()*1000)}{ext}")
+    shutil.move(src, dst)
+    pending_path = os.path.join(quarantine_dir, "pending_delete_list.json")
+    pending = []
+    if os.path.exists(pending_path):
+        try:
+            with open(pending_path, "r", encoding="utf-8") as pf:
+                pending = json.load(pf).get("pending_files", [])
+        except Exception:
+            pending = []
+    dst_name = os.path.basename(dst)
+    if dst_name not in pending:
+        pending.append(dst_name)
+    try:
+        with open(pending_path, "w", encoding="utf-8") as pf:
+            json.dump({"pending_files": sorted(pending), "requires_user_confirm": True}, pf, indent=2, ensure_ascii=False)
+    except Exception:
+        pass
+    _log_merger_audit(target_dir, {"action": "QUARANTINE_PDF", "file": fname, "quarantined_as": dst_name, "reason": reason})
+
 
 def _check_pdf_magic(pdf_path):
     try:
@@ -372,7 +405,7 @@ def merge_and_finalize_manifest(target_dir, update_history=True):
                 old_pdf = prev_item.get("local_filename")
                 if old_pdf and os.path.exists(os.path.join(target_dir, old_pdf)):
                     try:
-                        os.remove(os.path.join(target_dir, old_pdf))
+                        _quarantine_pdf(target_dir, old_pdf, "cross_source_dedup_replaced_by_higher_priority")
                     except Exception:
                         pass
                 item["category"] = classify_item_category(item_title, item.get("site", ""), item.get("category"))
@@ -383,7 +416,7 @@ def merge_and_finalize_manifest(target_dir, update_history=True):
                 curr_pdf = item.get("local_filename")
                 if curr_pdf and os.path.exists(os.path.join(target_dir, curr_pdf)):
                     try:
-                        os.remove(os.path.join(target_dir, curr_pdf))
+                        _quarantine_pdf(target_dir, curr_pdf, "cross_source_dedup_skipped_lower_priority")
                     except Exception:
                         pass
             continue
@@ -441,7 +474,7 @@ def merge_and_finalize_manifest(target_dir, update_history=True):
         
         if temp_path and os.path.exists(temp_path):
             if os.path.exists(target_path):
-                os.remove(target_path)
+                _quarantine_pdf(target_dir, target_path, "rename_collision_existing_target")
             os.rename(temp_path, target_path)
             print(f"    [{idx}] Synchronized PDF: -> {target_filename}")
         else:

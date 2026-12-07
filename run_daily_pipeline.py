@@ -43,15 +43,15 @@ def run_command(cmd_args, step_name):
     elapsed = time.time() - start_time
     
     if res.returncode != 0:
-        print(f"\n❌ [{step_name}] 执行失败 (耗时: {elapsed:.1f}s)，退出码: {res.returncode}")
+        print(f"\n[FAIL] [{step_name}] 执行失败 (耗时: {elapsed:.1f}s)，退出码: {res.returncode}")
         sys.exit(res.returncode)
     else:
-        print(f"\n✅ [{step_name}] 执行成功 (耗时: {elapsed:.1f}s)")
+        print(f"\n[OK] [{step_name}] 执行成功 (耗时: {elapsed:.1f}s)")
 
 def show_category_2_info():
     print("""
 ========================================================================================
-📋【二类信息源（协助成员 1 负责 · 外围协同库，共 23 站）】
+【二类信息源（协助成员 1 负责 · 外围协同库，共 23 站）】
 ========================================================================================
 说明：二类网站由协助成员 1 负责日常浏览与查漏补缺，涵盖境外监管机构、国际组织与专业分析平台。
 排序结构：【人工 (2 站) → 策略 A (19 站) → 策略 B (2 站)】
@@ -77,7 +77,7 @@ def show_category_2_info():
 def show_category_3_info():
     print("""
 ========================================================================================
-📋【三类信息源（协助成员 2 负责 · 外围协同库，共 23 站）】
+【三类信息源（协助成员 2 负责 · 外围协同库，共 23 站）】
 ========================================================================================
 说明：三类网站由协助成员 2 负责日常浏览与查漏补缺，全面覆盖境外主要衍生品与现货交易所。
 排序结构：【人工 (5 站) → 策略 A (18 站)】
@@ -184,16 +184,16 @@ def main():
     translator_script = os.path.join(script_dir, "translate_manifest_to_report.py")
     checker_script = os.path.join(script_dir, "report_quality_checker.py")
     
-    print(f"🚀 启动大宗商品与衍生品日报全自动流水线 (v7.1.0 策略与分类解耦版)")
-    print(f"📌 选定信息源类别: 【{category_name}】")
-    print(f"📅 运行日期: {target_date}")
-    print(f"📂 存证路径: {base_dir}")
-    print(f"🔄 忽略去重历史: {args.ignore_history}")
+    print(f"[*] 启动大宗商品与衍生品日报全自动流水线 (v7.1.0 策略与分类解耦版)")
+    print(f"[*] 选定信息源类别: 【{category_name}】")
+    print(f"[*] 运行日期: {target_date}")
+    print(f"[*] 存证路径: {base_dir}")
+    print(f"[*] 忽略去重历史: {args.ignore_history}")
     
     if category_key == "2":
         show_category_2_info()
         print("\n" + "="*80)
-        print("📢【执行二类信息源自动化采集】（涵盖 19 个策略 A 源、2 个策略 B 源，并提示 2 个人工巡检站）")
+        print("【执行二类信息源自动化采集】（涵盖 19 个策略 A 源、2 个策略 B 源，并提示 2 个人工巡检站）")
         print("="*80)
         cat2_script = os.path.join(script_dir, "execute_cat2_pipeline.py")
         if os.path.exists(cat2_script):
@@ -202,7 +202,7 @@ def main():
     elif category_key == "3":
         show_category_3_info()
         print("\n" + "="*80)
-        print("📢【执行三类信息源自动化采集】（涵盖 18 个策略 A 境外交易所源，并提示 5 个人工巡检站）")
+        print("【执行三类信息源自动化采集】（涵盖 18 个策略 A 境外交易所源，并提示 5 个人工巡检站）")
         print("="*80)
         cat3_script = os.path.join(script_dir, "execute_cat3_pipeline.py")
         if os.path.exists(cat3_script):
@@ -211,19 +211,19 @@ def main():
         
     # ---------------- 一类信息源主流程 ----------------
     print("\n" + "="*80)
-    print("📢【执行一类信息源自动化采集】（仅限公开可访问页面，并提示人工巡检站）")
+    print("【执行一类信息源自动化采集】（仅限公开可访问页面，并提示人工巡检站）")
     print("="*80)
-    print("ℹ️  人工协同巡检提示：金融时报、MarketScreener、商业标准报、NSE/NCDEX 及彭博/标普全球等需授权或强反爬站点由值班人员日常定向查阅。")
+    print("[*] 人工协同巡检提示：金融时报、MarketScreener、商业标准报、NSE/NCDEX 及彭博/标普全球等需授权或强反爬站点由值班人员日常定向查阅。")
     
     # ---------------- Wave 1: 策略 A (17 个官方机构与公开聚合源直接解析与下载) ----------------
-    print(f"\n>>> 🌊 进入 Wave 1 (策略 A: 官方机构与公开聚合源直接解析与下载，共 17 站，单站 0~3 篇) <<<")
+    print(f"\n>>> 进入 Wave 1 (策略 A: 官方机构与公开聚合源直接解析与下载，共 17 站，单站 0~3 篇) <<<")
     cmd_a = [sys.executable, strat_a_script, "--date", target_date, "--dir", base_dir]
     if args.ignore_history:
         cmd_a.append("--ignore-history")
     run_command(cmd_a, "步骤 1: Wave 1 (策略 A - 17 家官方监管与公开聚合源直接下载)")
 
     # ---------------- Wave 2: 策略 B (重点专业资讯源 FOW & MV 全量抓标题+全网二次检索) ----------------
-    print(f"\n>>> 🌊 进入 Wave 2 (策略 B: 核心专业资讯源全量抓取 - FOW Insights & Mondo Visione) <<<")
+    print(f"\n>>> 进入 Wave 2 (策略 B: 核心专业资讯源全量抓取 - FOW Insights & Mondo Visione) <<<")
     cmd_b = [sys.executable, strat_b_script, "--source", "all", "--date", target_date, "--dir", base_dir]
     if args.ignore_history:
         cmd_b.append("--ignore-history")
@@ -232,30 +232,30 @@ def main():
     # 控制台交互式审核（若开启，针对策略 B 换源重搜）
     if args.interactive:
         while True:
-            ans = input("\n[❓ 人工审核] 针对 Wave 2 捕获结果，哪几篇需要换源重搜？(输入搜索关键词或文章标题，无则输入 N): ").strip()
+            ans = input("\n[人工审核] 针对 Wave 2 捕获结果，哪几篇需要换源重搜？(输入搜索关键词或文章标题，无则输入 N): ").strip()
             if not ans or ans.upper() == 'N':
                 print("[*] 人工审核确认完成，继续推进后续波次。")
                 break
             run_command([sys.executable, refetch_script, "--query", ans, "--date", target_date, "--dir", base_dir], f"靶向重搜换源: {ans}")
     
     # ---------------- Wave 3: Merger (存证汇总与全局重命名) ----------------
-    print(f"\n>>> 🌊 进入 Wave 3 (存证汇总、三大板块排序与全局 [1]~[N] 重命名) <<<")
+    print(f"\n>>> 进入 Wave 3 (存证汇总、三大板块排序与全局 [1]~[N] 重命名) <<<")
     run_command([sys.executable, merger_script, "--dir", base_dir], "步骤 3: Wave 3 (Manifest 汇总与全局物理重命名)")
     
     # ---------------- Wave 4: Translator (规范日报翻译出报 + 质量门禁 fail-closed) ----------------
-    print(f"\n>>> 🌊 进入 Wave 4 (规范翻译出报与质量门禁校验) <<<")
+    print(f"\n>>> 进入 Wave 4 (规范翻译出报与质量门禁校验) <<<")
     cmd_trans = [sys.executable, translator_script, "--date", target_date, "--dir", base_dir, "--category", category_suffix]
     run_command(cmd_trans, "步骤 4: Wave 4 (三段式规范市场日报生成)")
     run_command([sys.executable, checker_script, "--dir", base_dir], "步骤 5: 质量门禁 fail-closed 复核")
     
-    print(f"\n🎉 全流程执行完毕！")
+    print(f"\n[DONE] 全流程执行完毕！")
     expected_report = os.path.join(base_dir, f"{target_date} 国际大宗商品与衍生品市场日报{category_suffix}.md")
     if not os.path.exists(expected_report):
         cands = [f for f in os.listdir(base_dir) if "国际大宗商品与衍生品市场日报" in f and f.endswith(".md")]
         if cands:
             expected_report = os.path.join(base_dir, cands[0])
-    print(f"📄 日报文件: {expected_report}")
-    print(f"📋 审计清单: {os.path.join(base_dir, 'download_manifest.json')}")
+    print(f"[*] 日报文件: {expected_report}")
+    print(f"[*] 审计清单: {os.path.join(base_dir, 'download_manifest.json')}")
 
 if __name__ == "__main__":
     main()

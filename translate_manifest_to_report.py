@@ -11,6 +11,7 @@ import sys
 import json
 import re
 import argparse
+import shutil
 import time
 from extract_pdf_texts import sanitize_untrusted_text, escape_markdown_html, detect_injection
 from report_quality_checker import run_quality_gate
@@ -578,7 +579,13 @@ def generate_report_from_manifest(target_dir, target_date, category_suffix=None)
         
         if temp_pdf_path and os.path.exists(temp_pdf_path):
             if os.path.exists(target_path):
-                os.remove(target_path)
+                q_dir = os.path.join(target_dir, "_quarantine")
+                os.makedirs(q_dir, exist_ok=True)
+                q_dst = os.path.join(q_dir, os.path.basename(target_path))
+                if os.path.exists(q_dst):
+                    stem, ext = os.path.splitext(os.path.basename(target_path))
+                    q_dst = os.path.join(q_dir, f"{stem}_{int(time.time()*1000)}{ext}")
+                shutil.move(target_path, q_dst)
             os.rename(temp_pdf_path, target_path)
             file_size = os.path.getsize(target_path)
             with open(target_path, "rb") as f:

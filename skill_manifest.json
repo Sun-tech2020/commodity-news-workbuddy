@@ -28,8 +28,8 @@
     },
     "full_text_verifier.py": {
       "version": "v7.4.0",
-      "sha256": "b4e68b4d7a66f67b556b58d87606c2cd79bc4609da4e98c1fd97c19dd00fc4ad",
-      "size": 15517
+      "sha256": "63b36ea2691f166b700ec347149e06ea98f7c7d34a82885cd049d29db8a2e29f",
+      "size": 15732
     },
     "manifest_dedup_renumber.py": {
       "version": "v7.4.0",
@@ -38,8 +38,8 @@
     },
     "manifest_merger.py": {
       "version": "v7.4.0",
-      "sha256": "36283525efaf249366cedefe5669da3d7bac660b3a0eaa49c34716c1de4b2252",
-      "size": 25912
+      "sha256": "4d043f72c757a85945ce31c4bbc1c3edbb28743e6ae549be6ba69c9e21455cd3",
+      "size": 27562
     },
     "preflight_net_check.py": {
       "version": "v7.4.0",
@@ -58,33 +58,33 @@
     },
     "run_daily.py": {
       "version": "v7.4.0",
-      "sha256": "387fffa34fdbf693c10c599204893cf4a2171d703284c54a9bcb1aa23e6f7f10",
-      "size": 3152
+      "sha256": "00a320cf6c929bbc2a1de32dd32a23cdaab2102037e7a232d3751ef5571c7c0a",
+      "size": 3339
     },
     "run_daily_pipeline.py": {
       "version": "v7.4.0",
-      "sha256": "77f233652649578191beff456d89458723043bcf73d002229f049f1808b8c5d4",
-      "size": 15801
+      "sha256": "b8e392e0615abf7812dc11993ffcb75b9ccc6829fe71fd9aadfcff19c388b506",
+      "size": 15752
     },
     "strategy_a_capturer.py": {
       "version": "v7.4.0",
-      "sha256": "07474a812e37bdaa6d0005d86c41a4655c1e67c34d0ced515226d9d629206166",
-      "size": 37553
+      "sha256": "07cb725834423681a47c08ba02a4655a70009e3c241cba6063a3de448a57f9d4",
+      "size": 37556
     },
     "strategy_b_capturer.py": {
       "version": "v7.4.0",
-      "sha256": "5c6d8537919a8b4b37da39a628086cb4383c27b150b4d4128df3dddd4ad57e73",
-      "size": 37773
+      "sha256": "947076b566ff46e1e160838db36fd82c01d748fcfa5cb84df7d4e2e6e784169e",
+      "size": 37776
     },
     "targeted_refetcher.py": {
       "version": "v7.4.0",
-      "sha256": "f3fe1e27e4ed7c6ca4171431f08ca2ba68240498151493dc290b386ca36945e0",
-      "size": 8956
+      "sha256": "78a290838f304925a5b6919ecaa787dade46100dfb08089a9ef241b520cd7c0c",
+      "size": 8958
     },
     "translate_manifest_to_report.py": {
       "version": "v7.4.0",
-      "sha256": "b1c0d808e63d6447c7aeb06a5ae10c0c1c024bd615c2f4e8510c3ea240d1b4d2",
-      "size": 33403
+      "sha256": "6ccdbbeec6ad4f5faef7bb041682c4aa67ccea6106eb3b86a2823b3e8dd1277f",
+      "size": 33825
     },
     "url_allowlist.py": {
       "version": "v7.4.0",

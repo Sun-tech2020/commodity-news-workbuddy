@@ -50,52 +50,59 @@ for /f "tokens=*" %%v in ('"!PYFOUND!" --version 2^>^&1') do echo  Version: %%v
 echo ==============================================================
 echo.
 
-rem ---- Strict argument allowlist (prevents CWE-78 command injection) ----
+rem ---- Strict argument allowlist (no multi-line blocks around shift) ----
 set "SAFE_ARGS="
 :parse_args
 if "%~1"=="" goto :args_ok
 set "ARG=%~1"
 set "CHK_VAL=%~1"
 "!PYFOUND!" -c "import os,sys; v=os.environ.get('CHK_VAL',''); bad=set('&|<>^;'+chr(34)+chr(37)); sys.exit(2 if any(c in bad for c in v) else 0)"
-if errorlevel 1 (
-    echo [ERROR] Illegal shell metacharacter rejected: !ARG!
-    endlocal
-    exit /b 2
-)
-if /i "!ARG!"=="--date" (
-    shift
-    if "%~1"=="" (
-        echo [ERROR] --date requires a value
-        endlocal
-        exit /b 2
-    )
-    set "DATEVAL=%~1"
-    "!PYFOUND!" -c "import os,re,sys; v=os.environ.get('DATEVAL',''); sys.exit(0 if re.fullmatch(r'\d{4}-\d{2}-\d{2}', v) else 1)"
-    if errorlevel 1 (
-        echo [ERROR] --date format must be YYYY-MM-DD
-        endlocal
-        exit /b 2
-    )
-    set "SAFE_ARGS=!SAFE_ARGS! --date !DATEVAL!"
-    shift
-    goto :parse_args
-)
-if /i "!ARG!"=="--ignore-history" (
-    set "SAFE_ARGS=!SAFE_ARGS! --ignore-history"
-    shift
-    goto :parse_args
-)
-if /i "!ARG!"=="--help" (
-    set "SAFE_ARGS=!SAFE_ARGS! --help"
-    shift
-    goto :parse_args
-)
-if /i "!ARG!"=="-h" (
-    set "SAFE_ARGS=!SAFE_ARGS! -h"
-    shift
-    goto :parse_args
-)
+if errorlevel 1 goto :err_meta
+if /i "!ARG!"=="--date" goto :handle_date
+if /i "!ARG!"=="--ignore-history" goto :handle_ignore
+if /i "!ARG!"=="--help" goto :handle_help
+if /i "!ARG!"=="-h" goto :handle_h
 echo [ERROR] Unsupported argument: !ARG!
+endlocal
+exit /b 2
+
+:handle_date
+shift
+if "%~1"=="" goto :err_date_missing
+set "DATEVAL=%~1"
+"!PYFOUND!" -c "import os,re,sys; v=os.environ.get('DATEVAL',''); sys.exit(0 if re.fullmatch(r'\d{4}-\d{2}-\d{2}', v) else 1)"
+if errorlevel 1 goto :err_date_fmt
+set "SAFE_ARGS=!SAFE_ARGS! --date !DATEVAL!"
+shift
+goto :parse_args
+
+:handle_ignore
+set "SAFE_ARGS=!SAFE_ARGS! --ignore-history"
+shift
+goto :parse_args
+
+:handle_help
+set "SAFE_ARGS=!SAFE_ARGS! --help"
+shift
+goto :parse_args
+
+:handle_h
+set "SAFE_ARGS=!SAFE_ARGS! -h"
+shift
+goto :parse_args
+
+:err_meta
+echo [ERROR] Illegal shell metacharacter rejected: !ARG!
+endlocal
+exit /b 2
+
+:err_date_missing
+echo [ERROR] --date requires a value
+endlocal
+exit /b 2
+
+:err_date_fmt
+echo [ERROR] --date format must be YYYY-MM-DD
 endlocal
 exit /b 2
 

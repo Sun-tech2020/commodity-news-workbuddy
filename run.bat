@@ -55,8 +55,9 @@ set "SAFE_ARGS="
 :parse_args
 if "%~1"=="" goto :args_ok
 set "ARG=%~1"
-echo "!ARG!"|findstr /r "[&|<>^%%;]" >nul
-if not errorlevel 1 (
+set "CHK_VAL=%~1"
+"!PYFOUND!" -c "import os,sys; v=os.environ.get('CHK_VAL',''); bad=set('&|<>^;'+chr(34)+chr(37)); sys.exit(2 if any(c in bad for c in v) else 0)"
+if errorlevel 1 (
     echo [ERROR] Illegal shell metacharacter rejected: !ARG!
     endlocal
     exit /b 2
@@ -69,19 +70,13 @@ if /i "!ARG!"=="--date" (
         exit /b 2
     )
     set "DATEVAL=%~1"
-    echo "!DATEVAL!"|findstr /r "[&|<>^%%; ]" >nul
-    if not errorlevel 1 (
-        echo [ERROR] --date contains illegal characters: !DATEVAL!
-        endlocal
-        exit /b 2
-    )
-    echo(!DATEVAL!|findstr /r "^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$" >nul
+    "!PYFOUND!" -c "import os,re,sys; v=os.environ.get('DATEVAL',''); sys.exit(0 if re.fullmatch(r'\d{4}-\d{2}-\d{2}', v) else 1)"
     if errorlevel 1 (
         echo [ERROR] --date format must be YYYY-MM-DD
         endlocal
         exit /b 2
     )
-    set "SAFE_ARGS=!SAFE_ARGS! --date "!DATEVAL!""
+    set "SAFE_ARGS=!SAFE_ARGS! --date !DATEVAL!"
     shift
     goto :parse_args
 )

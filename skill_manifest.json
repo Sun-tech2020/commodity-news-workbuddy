@@ -130,8 +130,8 @@
     },
     "run.bat": {
       "version": "v7.4.0",
-      "sha256": "a5947392ad2965687d7fdbd434cb9043d801523acdd20000c673bd57c1a0356d",
-      "size": 3471
+      "sha256": "487ab2d1728ef3f37d9184360c2e8ab627d3091d5b4510d9ed399699fc3fae6a",
+      "size": 3446
     },
     "requirements.txt": {
       "version": "v7.4.0",

@@ -1,15 +1,7 @@
 @echo off
 rem =============================================================================
-rem  国际大宗商品与衍生品市场新闻采编流水线 - Windows 一键启动器
-rem
-rem  职责：自动探测并锁定「已具备全部依赖」的 Python 解释器，再驱动 run_daily.py。
-rem  解决多解释器共存（官方 Python / conda / Anaconda）时依赖不在同一环境的痛点。
-rem
-rem  用法：
-rem    run.bat                       抓取当天
-rem    run.bat --date 2026-10-29     抓取指定日期
-rem    run.bat --ignore-history      忽略去重历史全量重采
-rem    set PYTHON_BIN=C:\path\to\python.exe && run.bat    强制指定解释器
+rem  Commodity News Daily Pipeline - Windows Launcher (ASCII + CRLF safe)
+rem  Auto-detects a Python interpreter with required dependencies and locks UTF-8.
 rem =============================================================================
 
 setlocal enabledelayedexpansion
@@ -22,7 +14,6 @@ cd /d "%SCRIPT_DIR%"
 
 set "PYFOUND="
 
-rem ---- 候选解释器列表（按优先级排列）---------------------------------------
 for %%P in (
     "%PYTHON_BIN%"
     "python"
@@ -42,57 +33,51 @@ for %%P in (
 )
 
 echo ==============================================================
-echo  正在探测可用的 Python 解释器（需含: playwright bs4 feedparser pypdf）
+echo  Probing Python interpreter (requires: playwright bs4 feedparser pypdf)
 echo ==============================================================
 
 if "!PYFOUND!"=="" (
     echo.
-    echo [错误] 未找到具备全部依赖的 Python 解释器。
-    echo.
-    echo 请手动安装依赖后重试：
+    echo [ERROR] No Python interpreter found with all required dependencies.
     echo   python -m pip install -r "%SCRIPT_DIR%requirements.txt"
     echo   python -m playwright install chromium
-    echo.
-    echo 或使用 PYTHON_BIN 显式指定解释器，例如：
-    echo   set PYTHON_BIN=C:\Users\you\miniconda3\python.exe
-    echo   run.bat
     endlocal
     exit /b 1
 )
 
-echo  已锁定解释器: !PYFOUND!
-for /f "tokens=*" %%v in ('"!PYFOUND!" --version 2^>^&1') do echo  版本: %%v
+echo  Locked Python: !PYFOUND!
+for /f "tokens=*" %%v in ('"!PYFOUND!" --version 2^>^&1') do echo  Version: %%v
 echo ==============================================================
 echo.
 
-rem ---- 严格参数白名单校验（防止 CWE-78 命令注入，拒绝 & | < > ^ % 等元字符）----
+rem ---- Strict argument allowlist (prevents CWE-78 command injection) ----
 set "SAFE_ARGS="
 :parse_args
 if "%~1"=="" goto :args_ok
 set "ARG=%~1"
-echo "!ARG!" | findstr /r "[&|<>^%%;]" >nul
+echo "!ARG!"|findstr /r "[&|<>^%%;]" >nul
 if not errorlevel 1 (
-    echo [错误] 检测到非法命令行元字符，已拒绝执行: !ARG!
+    echo [ERROR] Illegal shell metacharacter rejected: !ARG!
     endlocal
     exit /b 2
 )
 if /i "!ARG!"=="--date" (
     shift
     if "%~1"=="" (
-        echo [错误] --date 缺少参数值
+        echo [ERROR] --date requires a value
         endlocal
         exit /b 2
     )
     set "DATEVAL=%~1"
     echo "!DATEVAL!"|findstr /r "[&|<>^%%; ]" >nul
     if not errorlevel 1 (
-        echo [错误] --date 参数包含非法字符: !DATEVAL!
+        echo [ERROR] --date contains illegal characters: !DATEVAL!
         endlocal
         exit /b 2
     )
     echo(!DATEVAL!|findstr /r "^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$" >nul
     if errorlevel 1 (
-        echo [错误] --date 格式必须为 YYYY-MM-DD
+        echo [ERROR] --date format must be YYYY-MM-DD
         endlocal
         exit /b 2
     )
@@ -115,7 +100,7 @@ if /i "!ARG!"=="-h" (
     shift
     goto :parse_args
 )
-echo [错误] 不支持的参数: !ARG!
+echo [ERROR] Unsupported argument: !ARG!
 endlocal
 exit /b 2
 
@@ -125,18 +110,15 @@ exit /b 2
 endlocal
 exit /b %ERRORLEVEL%
 
-rem ---- 子过程：校验单个解释器是否可用 --------------------------------------
 :probe
 set "PY=%~1"
 if "!PY!"=="" exit /b 1
 
-rem 解释器必须可执行（在 PATH 中，或是有效的绝对路径）
 where "!PY!" >nul 2>nul
 if errorlevel 1 (
     if not exist "!PY!" exit /b 1
 )
 
-rem 校验全部必需模块可导入
 "!PY!" -c "import playwright,bs4,feedparser,pypdf" >nul 2>&1
 if errorlevel 1 exit /b 1
 
